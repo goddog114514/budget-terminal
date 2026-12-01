@@ -229,8 +229,21 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
   eq("C18c 上个月的支出不算进本期", (wr.rows.find(r => r.name==="微信")||{}).spent, 0);
   const bc = W.walletBudgetCompare();
   near("C19 与预算对照: 钱包合计 = 各钱包余额之和", bc.total, 1000 + 500 + 5000 - 100 - 3000 - 40);
-  near("C19b diff = 钱包合计 − 可用余额(含结转)", bc.diff, W.r2(bc.total - bc.bal));
+  near("C19b diff = 钱包合计 − max(可用余额, 0)", bc.diff, W.r2(bc.total - Math.max(bc.bal, 0)));
   near("C19c 可用余额仍是预算口径, 没被钱包余额影响", bc.bal, W.availableBalance());
+  const N = seeded();
+  run(N, "set budget 100"); run(N, "add 1000 餐饮 $现金");
+  const nb = N.walletBudgetCompare();
+  ok("C19d 可用为负时按 0 计: 差值 = 钱包余额, 不超过余额", nb.bal<0 && nb.overdrawn && nb.usable===0 && nb.diff===nb.total && nb.diff<=nb.total);
+  near("C19e 负可用仍按预算口径原值展示(没被钱包余额改写)", nb.bal, N.availableBalance());
+  const nov = run(N, "wallet");
+  ok("C19f wallet 命令标出「可用为负按 0 计」, 差额等于钱包余额", /可用为负按 0 计/.test(nov)
+    && nov.includes("钱包比预算可用多 ¥"+W.money(nb.total)), nov);
+  ok("C19g 钱包页第三张卡标出负可用按 0 计", (()=>{
+    N.renderWalletPage();   // 桩的 document 全局共享: 只重画内容, 不切页(切页会影响后面 E1 的初始态)
+    const cards = byCls($(N,"walletBody"), "ws");
+    return /钱包 − 预算可用/.test(cards[2].textContent) && /可用余额为负/.test(cards[2].textContent) && /按 0 计/.test(cards[2].textContent);
+  })());
   const L0 = seeded();
   L0.state.records.push({ id:501, amount:5, category:"其他", date:"2027-08-10", wallet:0,
     amortDays:1, amortTotal:5, mm:0, idx:0, moneyInv:0, indexInv:0, created:TODAY });
@@ -554,8 +567,8 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
 
 /* ================= H. 规范自检 ================= */
 {
-  eq("H1 版本号 v0.1.1", mk().APP_VERSION, "v0.1.1");
-  ok("H2 README 当前版本 = v0.1.1", /当前版本：\*\*v0\.1\.1\*\*/.test(readme), "");
+  eq("H1 版本号 v0.1.3", mk().APP_VERSION, "v0.1.3");
+  ok("H2 README 当前版本 = v0.1.3", /当前版本：\*\*v0\.1\.3\*\*/.test(readme), "");
   ok("H3 README 有钱包章节与三页说明", /^## 钱包/m.test(readme) && /主页 \/ 钱包 \/ 设置|三页|三个页面/.test(readme) && /设置页/.test(readme), "");
   ok("H4 .page-hide 带 !important(主页元素自带 display:flex, 会盖掉原生 [hidden])", /\.page-hide\{display:none !important;\}/.test(html), "");
   ok("H5 页面导航有三项且 data-page 齐全", ['data-page="home"','data-page="wallet"','data-page="settings"'].every(s => html.includes(s)), "");

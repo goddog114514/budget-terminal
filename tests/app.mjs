@@ -102,6 +102,11 @@ export function loadApp(opts = {}){
     settingsHint, settingsRow, saveMonthStartRow, saveAlertRow, saveRateRow, monthStartSet,
     fillBudgetModal, fillPeriodModal, fillInvestModal, fillCatModal, fillGeoModal,
     buildReportText, serializeState, restoreFromText, recomputeAllInvest,
+    /* v0.1.3 仅记账模式(未设预算): 模式判定单一入口 + 预算金额解析 + 记账版 budget 输出 */
+    budgetOn, budgetModeLabel, parseBudgetAmount, showBudget, showLedgerBudget, doBudget, doSet,
+    setDefaultBudget, setPeriodBudget, liveBudget, liveInvest, liveCategory,
+    printSummaryReport, printChartTable, doList, doAdd, doAmort, doForecast, doAssets,
+    doSetCategory, printCategoryBudget, doPay, doPayFull, renderRecordRow, doUpdate,
     doInvestFull, undo, redo, applyState,
     consumeShare, investShare, rateSplit, consumePct, invPct, mmPct, idxPct,
     ratioDot, todaySnapshot, normalizeSettings, normalizeRecords, repairDate, barLevel, alertWord,

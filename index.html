@@ -393,6 +393,9 @@
   #b_daily_save:hover,#d_ok:hover{background:rgba(61,255,122,.1);}
   #b_daily_off{color:var(--gray);border-color:var(--gray);}
   #b_daily_off:hover{background:rgba(93,107,98,.18);}
+  /* 不设预算(仅记账): 与"清除"同一视觉层级, 不抢主按钮的注意力 */
+  #b_off{color:var(--gray);border-color:var(--gray);}
+  #b_off:hover{background:rgba(93,107,98,.18);}
   #d_cancel{color:var(--red);border-color:var(--red);}
   #d_cancel:hover{background:rgba(255,77,94,.1);}
   /* 输入框的日历/微调图标在暗色下也需要提亮 */
@@ -728,6 +731,9 @@
       <button id="b_default">设为默认 (各期)</button>
       <button id="b_current">应用于当期</button>
     </div>
+    <div class="mbtns">
+      <button id="b_off">不设预算 (仅记账)</button>
+    </div>
     <hr style="border:none;border-top:1px solid var(--border);margin:18px 0 4px;">
     <label>每日可用余额 (元) — 供右上角「今日预算」红黄绿提示</label>
     <input id="b_daily" type="number" step="0.01" min="0.01" placeholder="如 100；留空=不设置">
@@ -855,7 +861,7 @@
    ========================================================================== */
 
 const LS_KEY = "budget_term_v1";
-const APP_VERSION = "v0.1.1";          // 版本号(与 git tag 对应)
+const APP_VERSION = "v0.1.3";          // 版本号(与 git tag 对应)
 /* ---- 钱包 · 口径 ----
    钱包 = 付款账户(现金 / 微信 / 支付宝 / 银行卡…), 余额**手动维护**:
      · 余额不参与预算的发放/占用/结转口径, 与预算各自独立(只做对照展示);
@@ -967,6 +973,15 @@ function r6(x){ return Math.round(x*1e6)/1e6; }
    UI 一律用 money() 显示 2 位, 只有内部计算/比较用高精度。 */
 const INV_EPS  = 1e-9;                          // 判定"是否需要投资 / 是否已投足"的浮点容差
 const INV_UNIT = 1e6;                           // 全额投资分摊用的整数单位(1e-6 元)
+/* 预算模式判定(单一入口): settings.budget === 0 = 未设置预算 → 仅记账模式。
+   仅记账模式下没有"发放 / 占用 / 应投 / 结转 / 发放进度 / 类别额度"这套派生,
+   只统计消费与记录本身; 任何"要不要走预算口径"的判断都必须走这里,
+   不要在各处各自写 budget>0 —— 否则总有一处漏掉(顶栏/总结/导出/设置页各一套)。
+   periodBudget 的当期覆盖会保留在数据里, 但默认预算为 0 时不生效(切回预算模式即恢复)。 */
+function budgetOn(){
+  return !!(state && state.settings && state.settings.budget > 0);
+}
+function budgetModeLabel(){ return budgetOn() ? "预算模式" : "仅记账模式"; }
 function consumeShare(){                        // N: 消费占总花费(占用)的比例
   const v = (state && state.settings) ? state.settings.consumeShare : undefined;
   // 允许 N=1 (100% 消费 / 不投资), 与文档的 50%~100% 区间一致
@@ -1020,8 +1035,10 @@ function loadState(){
 function normalizeSettings(raw){
   const def = defaultSettings();
   const s = Object.assign({}, def, (raw && typeof raw==="object") ? raw : {});
-  /* P0: r2 后仍 >0 —— 否则备份里的 0.001 会显示 ¥0.00 / 被 effectiveBudget 判为无覆盖 */
-  if(!(typeof s.budget==="number" && isFinite(s.budget) && s.budget>0 && r2(s.budget)>0)) s.budget = def.budget;
+  /* 0 = 未设置预算(仅记账模式), 是合法状态; 正数必须 r2 后仍 >0。
+     落地口径: 备份里手改成 0.001 这种"看起来有预算、四舍五入是 0"的值仍判非法回落默认,
+     否则用户以为设了 ¥0.01, 实际被静默切成仅记账。 */
+  if(!(typeof s.budget==="number" && isFinite(s.budget) && s.budget>=0 && (s.budget===0 || r2(s.budget)>0))) s.budget = def.budget;
   if(!(Number.isInteger(s.monthStart) && s.monthStart>=1 && s.monthStart<=28)) s.monthStart = def.monthStart;
   if(s.weekStart!=="mon" && s.weekStart!=="sun") s.weekStart = def.weekStart;
   const th = Array.isArray(s.thresholds) ? s.thresholds.map(Number).filter(x=>isFinite(x)&&x>0&&x<=100) : [];
@@ -1109,7 +1126,9 @@ function normalizeRecords(raw){
     // 总价: 优先取备份里的 amortTotal, 缺失时按"每天 × 天数"补回(老数据/手改的备份都能自洽)
     const totalRaw = Number(src.amortTotal);
     const total = (isFinite(totalRaw) && totalRaw>0) ? r2(totalRaw) : (days>1 ? r2(amount*days) : amount);
-    const inv = investOf(total);        // 投资只按总价记一次(不分摊; days=1 时 total 就是 amount)
+    /* 仅记账模式不重算应投: investOf() 此时恒返回 0, 会把历史应投清空、
+       并把已投金额夹成 0(用户已投的钱凭空消失)。保留原值, 切回预算模式后再按比例重算。 */
+    const inv = budgetOn() ? investOf(total) : { base:r2(total), mm:oldMm, idx:oldIdx };
     const cat = String(src.category==null ? "" : src.category).trim() || "其他";
     const note = src.note==null ? "" : String(src.note).replace(/[\u0000-\u001f\u007f]/g," ");   // P2 B-19: 与 place 同一清洗纪律(只去控制字符, 不改变可见内容)
     const place = normalizePlace(src.place);   // 旧备份没有该字段 → 空串, 零迁移
@@ -1630,12 +1649,19 @@ function sumRange(rows, start, end){
    应投 = 占用 × (1-N), 其中货币/指数按 13:2 拆分
    注意: 调用方传的必须是**该笔付出的总金额**(分摊成本传总价, 普通消费传 amount) —— 投资不分摊。 */
 function investOf(amount){
+  /* 仅记账模式(未设预算): 没有"占用 = 消费 ÷ N"这套换算, 也就不拆分应投 → 应投恒为 0。
+     注意: 重算**历史记录**的路径不经过这里的"清零"分支语义 —— normalizeRecords() 保留原值、
+     recomputeAllInvest() 直接跳过, 否则加载旧备份会把历史应投清空并连带夹掉已投金额。 */
+  if(!budgetOn()) return { base:r2(amount), mm:0, idx:0 };
   const base = amount / consumeShare();             // 占用总花费的等价口径
   const sp = rateSplit();
   return { base: base, mm: r6(base*sp.mm), idx: r6(base*sp.idx) };
 }
 /* 比例变化后: 按新比例重算所有记录的应投额(已投金额不会超过新的应投额) */
 function recomputeAllInvest(){
+  /* 仅记账模式不重算: 应投体系停用, 但记录里已有的应投/已投仍是用户数据,
+     按"无预算"口径重算会把它清成 0(并把 moneyInv 夹到 0, 已投金额直接消失)。 */
+  if(!budgetOn()) return;
   for(const r of state.records){
     const inv = investOf(recTotal(r));     // 分摊成本按总价重算应投(与录入时同一口径)
     r.mm = inv.mm; r.idx = inv.idx;
@@ -1767,6 +1793,8 @@ function nextPeriodStart(startStr){
   return mkYMD(nx.y, nx.m, state.settings.monthStart||1);
 }
 function effectiveBudget(periodLike){
+  /* 仅记账模式: 任何周期都没有预算(当期覆盖保留但不生效), 发放链因此恒为 0 */
+  if(!budgetOn()) return 0;
   const key = periodLike && periodLike.start;
   const ov = state.settings.periodBudget || {};
   const v = (key!=null) ? ov[key] : undefined;
@@ -1915,6 +1943,7 @@ function catBudgetRows(p){
    未触发的类别**完全不出现**(顶栏/预算页都不留空位)。阈值与今日/周期预算同一份 settings.thresholds。
    静默类别(勾选框取消)即使达到阈值也不返回 —— 顶栏与 budget 都复用本函数, 所以只过滤这一处。 */
 function catAlertList(p){
+  if(!budgetOn()) return [];      // 仅记账模式没有预算池 → 类别额度不成立, 不产生预警
   const th = [...state.settings.thresholds].sort((a,b)=>a-b);
   const warn = th.length ? th[0] : 80, over = th.length ? th[th.length-1] : 100;
   const out = [];
@@ -2343,9 +2372,10 @@ const COMMANDS = [
   { n:["set"], sub:true,                           u:"set alert <p1,p2..>",             d:"自定义预警阈值(百分比), 默认 80,100" },
   { n:["set"], sub:true,                           u:"set rate <money|index> <%>",      d:"设置基金年化(收益模拟用), 例 set rate index 8" },
   { n:["set"], sub:true,                           u:"set category <类别> <金额> [nowarn]",      d:"类别余额(信封): 把当期可消费额度(预算×85%)分给类别, 如 set category 餐饮 400 交通 300; 金额后加 nowarn|静默 = 该类别不提示超额; off 取消该类别, reset 全清" },
-  { n:["budget"],                                  u:"budget",                          d:"当前周期预算进度(含进度条)" },
+  { n:["budget"],                                  u:"budget",                          d:"当前周期预算进度(含进度条); 未设预算时显示仅记账模式的消费统计" },
   { n:["budget"], sub:true,                        u:"budget set <金额>",                d:"只调整当前周期的预算, 例 budget set 1200" },
-  { n:["budget"], sub:true,                        u:"budget default <金额>",            d:"调整默认预算(以后各期), budget reset 取消当期覆盖" },
+  { n:["budget"], sub:true,                        u:"budget default <金额>",            d:"调整默认预算(以后各期), budget reset 取消当期覆盖; 写 0 = 取消预算(仅记账)" },
+  { n:["budget"], sub:true,                        u:"budget off",                      d:"取消预算 → 仅记账模式: 只统计消费与记录, 不算发放/占用/应投/结转; 设回预算即恢复" },
   { n:["forecast","burn","predict"],               u:"forecast",                        d:"燃尽预测: 按日均消费预测期末结余/超支与每日可花" },
   { n:["add","a"],                                 u:"add <金额> <类别> [备注..] [@日期] [#地点] [$钱包]", d:"add 50 餐饮 午餐  或  add @2027-03-05 300 购物 外套; 自动模式会填行政区地名; $钱包 = 用哪个钱包付款(不写 = 默认钱包)" },
   { n:["amort","amortize"],                        u:"amort <总价> <天数> <类别> [备注..] [@开始日期] [#地点] [$钱包]", d:"分摊成本: 总价按天数摊到每天, 投资只按总价记一次, 如 amort 3000 365 房租 年付 (天数可写 12月); 不自动定位; 钱包按总价一次扣款" },
@@ -2382,7 +2412,7 @@ const COMMANDS = [
   { n:["config"], sub:true,                        u:"config set period <起> <止>",       d:"直接指定本期起止日, 天数自动算出, 如 config set period 2027-08-04 2027-08-18" },
   { n:["config"], sub:true,                        u:"config set periodstart <日期>",     d:"设滚动周期起点(锚点), 例 config set periodstart 2027-08-04" },
   { n:["config"], sub:true,                        u:"config set periodend <日期>",       d:"设当前周期的截止日(天数自动回算), 例 config set periodend 2027-09-02" },
-  { n:["config"], sub:true,                        u:"config set budget <金额>",         d:"设置默认周期预算(各期生效), 例 config set budget 1200" },
+  { n:["config"], sub:true,                        u:"config set budget <金额>",         d:"设置默认周期预算(各期生效), 例 config set budget 1200; 写 0 / off = 取消预算(仅记账模式)" },
   { n:["config"], sub:true,                        u:"config set budget <金额> now",     d:"只改当前周期的预算, 例 config set budget 1200 now (等价弹窗「应用于当期」)" },
   { n:["config"], sub:true,                        u:"config set monthstart <1-28>",     d:"(按月模式)每期起始日, 例 config set monthstart 15; natural 回到自然月" },
   { n:["config"], sub:true,                        u:"config set invest <投资比例%>",    d:"设置投资比例(消费占比=1-投资比例), 例 config set invest 15; 范围 0~50%" },
@@ -2461,6 +2491,14 @@ function parseAmount(t){
   if(n==null || !isFinite(n) || !(n>0)) return null;
   const v = r2(n);
   return (isFinite(v) && v>0) ? v : null;
+}
+/* 周期预算金额的唯一入口: 校验与 parseAmount 同一套, 但额外接受 0 / off / none。
+   0 = 取消预算 → 仅记账模式(不算发放/占用/应投/结转, 只记流水)。
+   其它金额类输入(每日额度、类别额度、分摊金额…)仍走 parseAmount, 不接受 0。 */
+function parseBudgetAmount(t){
+  const s = String(t==null?"":t).trim().toLowerCase();
+  if(s==="0" || s==="off" || s==="none" || s==="cancel") return 0;
+  return parseAmount(t);
 }
 /* 备注转义(P0): 备注首字符为 # / @ 时会被当成 #地点 / @日期, 造成地点与备注互换、备注被吞。
    UI 回灌一律走 quoteNote() 前置 \; 命令行也可写 "\#标签" / "\@朋友"。
@@ -2580,12 +2618,14 @@ function dispatch(cmd, tokens){
    设置成功后**直接复用 config 原有的输出**(showSettings), 不再另写一套确认文案。
    旧的 set budget / set invest 仍然可用(历史脚本/键位习惯), 但 help 只推荐 config 写法。 */
 function setDefaultBudget(n){
-  const v = parseAmount(n);
+  const v = parseBudgetAmount(n);
   if(v==null) return false;
   state.settings.budget = v;
   return true;
 }
 function setPeriodBudget(n){
+  /* 当期覆盖只在预算模式下有意义: 仅记账模式先要有一个默认预算 */
+  if(!budgetOn()) return false;
   const v = parseAmount(n);
   if(v==null) return false;
   const p = currentPeriod();
@@ -2759,7 +2799,7 @@ function doConfig(tokens){
     showSettings(); return;
   }
   if(what==="budget"){
-    const n = parseAmount(tokens[2]);
+    const n = parseBudgetAmount(tokens[2]);
     const when = (tokens[3]||"").toLowerCase();
     const onlyNow = (when==="now"||when==="current"||when==="当期"||when==="本期");
     /* P2 B-17: 第四个 token 存在但不合法(如把 now 拼成 nwo)时, 旧代码静默退化成"改全局默认预算";
@@ -2771,9 +2811,21 @@ function doConfig(tokens){
     if(n==null){
       line([{t:"用法: config set budget <金额> [now]   例 config set budget 1200 (now = 只改当前周期)", c:COLOR.yellow}]);
       line([{t:"      金额需为有限正数且 ≥ ¥0.01 (0.001 会被舍成 0, 超大数会溢出)", c:COLOR.gray}]);
+      line([{t:"      写 0 / off = 取消预算, 进入仅记账模式(只记流水, 不算发放/占用/应投/结转)", c:COLOR.gray}]);
       return;
     }
-    if(onlyNow) setPeriodBudget(n); else setDefaultBudget(n);
+    if(onlyNow){
+      if(!budgetOn() || !setPeriodBudget(n)){
+        line([{t:"当前是仅记账模式(未设预算), 没有「当期预算」可调。先 config set budget <金额> 恢复预算模式。", c:COLOR.yellow}]);
+        return;
+      }
+    } else if(!setDefaultBudget(n)){
+      line([{t:"预算金额无效。写 0 / off 可取消预算(仅记账模式)。", c:COLOR.yellow}]);
+      return;
+    }
+    if(!onlyNow && n===0){
+      line([{t:"✓ 已取消预算 → 仅记账模式: 只统计消费与记录, 不再计算发放/占用/应投/结转", c:COLOR.green}]);
+    }
     showSettings();
     return;
   }
@@ -2838,9 +2890,14 @@ function doSet(tokens){
     /* 类别余额(信封预算): 与其它子项一样走 mutate → 一次撤销步 */
     doSetCategory(tokens.slice(1));
   } else if(sub==="budget"){
-    const n = parseAmount(tokens[1]);
-    if(n==null){ line([{t:"用法: set budget <金额>  例 set budget 1000 (金额需 ≥ ¥0.01 且为有限数)",c:COLOR.yellow}]); return; }
+    const n = parseBudgetAmount(tokens[1]);
+    if(n==null){ line([{t:"用法: set budget <金额>  例 set budget 1000 (金额需 ≥ ¥0.01 且为有限数); 写 0 / off = 取消预算(仅记账)",c:COLOR.yellow}]); return; }
     state.settings.budget = n;
+    if(n===0){
+      line([{t:"✓ 已取消预算 → ",c:COLOR.green},{t:"仅记账模式",c:COLOR.cyan,cls:"hl"},
+            {t:": 只统计消费与记录, 不再计算发放/占用/应投/结转",c:COLOR.gray}]);
+      blank(); showBudget(); return;
+    }
     line([{t:"✓ 默认预算已设为 ",c:COLOR.green},{t:"¥"+money(n),c:COLOR.pure,cls:"hl"},
           {t:"  (各期生效; 只想改本期可用 budget set <金额>)",c:COLOR.gray}]);
     showForecastLine();
@@ -2916,9 +2973,13 @@ function doSet(tokens){
           {t:"消费占比 "+consumePct()+"%",c:COLOR.pure},
           {t:"  |  投资占比 "+invPct()+"%",c:COLOR.cyan},
           {t:"  (货币 "+r2(sp.mm*100)+"% + 指数 "+r2(sp.idx*100)+"%)",c:COLOR.index}]);
-    line([{t:"  换算: 占用 = 消费 ÷ "+consumePct()+"%  →  消费¥100 ⇒ 占用¥"+money(100/consumeShare())
-          +" (消费¥100 + 应投¥"+money(100/consumeShare()*(1-consumeShare()))+")",c:COLOR.gray}]);
-    line([{t:"  ※ 已按新比例重算全部记录的应投额 (已投金额不会超过新的应投额)。",c:COLOR.gray}]);
+    if(budgetOn()){
+      line([{t:"  换算: 占用 = 消费 ÷ "+consumePct()+"%  →  消费¥100 ⇒ 占用¥"+money(100/consumeShare())
+            +" (消费¥100 + 应投¥"+money(100/consumeShare()*(1-consumeShare()))+")",c:COLOR.gray}]);
+      line([{t:"  ※ 已按新比例重算全部记录的应投额 (已投金额不会超过新的应投额)。",c:COLOR.gray}]);
+    } else {
+      line([{t:"  仅记账模式: 比例已保存, 当前不产生应投; 设置预算后按该比例重算。",c:COLOR.gray}]);
+    }
     if(oldPct!==consumePct()) line([{t:"  原消费占比 "+oldPct+"%",c:COLOR.gray}]);
   } else if(sub==="daily"||sub==="daybudget"||sub==="每日"){
     // set daily <金额>  手动设置"每日可用余额"(用于右上角今日预算红黄绿提示); set daily off 取消
@@ -2947,8 +3008,16 @@ function doBudget(tokens){
   const sub = (tokens[0]||"").toLowerCase();
   const p = currentPeriod();
   if(sub==="set" || sub==="now" || sub==="current"){
-    const n = parseAmount(tokens[1]);
+    const n = parseBudgetAmount(tokens[1]);
+    if(n===0){
+      line([{t:"「当期预算」不能设为 0。取消预算请用 budget off (或 budget default 0), 那是整本账的模式切换。",c:COLOR.yellow}]);
+      return;
+    }
     if(n==null){ line([{t:"用法: budget set <金额>   例 budget set 1200 (仅调整当前周期; 金额需 ≥ ¥0.01)",c:COLOR.yellow}]); return; }
+    if(!budgetOn()){
+      line([{t:"当前是仅记账模式(未设预算), 没有「当期预算」可调。先 budget default <金额> 或 config set budget <金额> 恢复预算模式。",c:COLOR.yellow}]);
+      return;
+    }
     state.settings.periodBudget = state.settings.periodBudget || {};
     state.settings.periodBudget[p.start] = n;
     line([{t:"✓ 当期预算已设为 ",c:COLOR.green},{t:"¥"+money(n),c:COLOR.pure,cls:"hl"},
@@ -2957,14 +3026,35 @@ function doBudget(tokens){
     return;
   }
   if(sub==="default"){
-    const n = parseAmount(tokens[1]);
-    if(n==null){ line([{t:"用法: budget default <金额>   例 budget default 1000 (改默认, 各期生效)",c:COLOR.yellow}]); return; }
+    const n = parseBudgetAmount(tokens[1]);
+    if(n==null){ line([{t:"用法: budget default <金额>   例 budget default 1000 (改默认, 各期生效); 写 0 = 取消预算(仅记账)",c:COLOR.yellow}]); return; }
     state.settings.budget = n;
+    if(n===0){
+      line([{t:"✓ 已取消预算 → ",c:COLOR.green},{t:"仅记账模式",c:COLOR.cyan,cls:"hl"},
+            {t:": 只统计消费与记录, 不再计算发放/占用/应投/结转; 当期覆盖仍保留, 恢复预算即生效",c:COLOR.gray}]);
+      blank();
+      showBudget();
+      return;
+    }
     line([{t:"✓ 默认预算已设为 ",c:COLOR.green},{t:"¥"+money(n),c:COLOR.pure,cls:"hl"},{t:" (未单独覆盖的周期都用它)",c:COLOR.gray}]);
     showForecastLine();
     return;
   }
+  if(sub==="off" || sub==="none" || sub==="ledger" || sub==="记账" || sub==="仅记账"){
+    /* 仅记账模式 = 不设预算: 保留 periodBudget 覆盖(切回预算模式时恢复), 只把默认预算清 0 */
+    state.settings.budget = 0;
+    line([{t:"✓ 已取消预算 → ",c:COLOR.green},{t:"仅记账模式",c:COLOR.cyan,cls:"hl"},
+          {t:": 只统计消费与记录, 不再计算发放/占用/应投/结转",c:COLOR.gray}]);
+    line([{t:"  恢复预算: budget default <金额>   或   config set budget <金额>",c:COLOR.gray}]);
+    blank();
+    showBudget();
+    return;
+  }
   if(sub==="reset" || sub==="clear"){
+    if(!budgetOn()){
+      line([{t:"当前是仅记账模式, 没有预算覆盖可取消。设置预算: config set budget <金额>",c:COLOR.yellow}]);
+      return;
+    }
     if(state.settings.periodBudget){ delete state.settings.periodBudget[p.start]; }
     line([{t:"✓ 已取消当前周期的预算覆盖，恢复默认 ¥"+money(state.settings.budget),c:COLOR.green}]);
     showForecastLine();
@@ -2973,6 +3063,7 @@ function doBudget(tokens){
   showBudget();
 }
 function showBudget(){
+  if(!budgetOn()){ showLedgerBudget(); return; }
   const st = periodSnapshot();
   const p = st.p, b = st.B;
   const bar = progressBar(st.ratio);
@@ -2996,7 +3087,8 @@ function showBudget(){
     {t:"¥"+money(wcmp.total), c:wcmp.total<0?COLOR.red:COLOR.green},
     {t:"   ("+state.wallets.length+" 个钱包 · 手动维护)", c:COLOR.gray},
     {t:"   ↔ 可用余额 ¥"+money(bal), c:COLOR.cyan},
-    {t:"   钱包"+(wcmp.diff>=0 ? "多" : "少")+" ¥"+money(Math.abs(wcmp.diff)), c:COLOR.gray}
+    {t:"   钱包"+(wcmp.diff>=0 ? "多" : "少")+" ¥"+money(Math.abs(wcmp.diff))
+      +(wcmp.overdrawn ? " (可用为负按 0 计)" : ""), c:COLOR.gray}
   ], 0);
   kvRow("本期结余/透支", [
     {t:(carry>0?"透支 -":"可结转 +")+money(Math.abs(carry)), c:carry>0?COLOR.red:COLOR.green},
@@ -3027,8 +3119,33 @@ function showBudget(){
   showForecastLine();
   blank();
 }
-
-/* ====================== 类别余额(命令层, ) ======================
+/* 仅记账模式的 budget 输出: 没有预算就没有发放/占用/应投/结转, 只报"花了多少、日均多少"。
+   消费口径与预算模式的「本期消费」完全相同(collectWindow), 所以两种模式下这个数字对得上。 */
+function showLedgerBudget(){
+  const p = currentPeriod();
+  const win = collectWindow(p.start, p.end);
+  const w = walletBudgetCompare();
+  const ts = todaySnapshot();
+  const total = periodDayCount(p);
+  const elapsed = Math.max(1, Math.min(total, daysBetween(p.start, todayYMD())+1));
+  const spent = spentUpToToday(win);
+  blank();
+  sectionHead("记账模式", p.label+"   未设预算");
+  kvRow("本期消费", "¥"+money(win.total)+"   ("+win.count+" 笔)", 0, COLOR.pure);
+  if(win.amortTotal>0) kvRow("其中分摊成本", "¥"+money(win.amortTotal)+"   (按落在本期的天数计)", 0, COLOR.gray);
+  kvRow("本期日均", "¥"+money(r2(spent/elapsed))+"   ("+elapsed+"/"+total+" 天已过)", 0, COLOR.cyan);
+  kvRow("今日消费", "¥"+money(ts.consumption), 0, COLOR.white);
+  kvRow("钱包余额合计", "¥"+money(w.total)+"   ("+state.wallets.length+" 个钱包 · 手动维护)", 0,
+        w.total<0?COLOR.red:COLOR.green);
+  if(win.cats.length && win.total>0){
+    line([{t:" 类别占比(按消费):",c:COLOR.gray}]);
+    catRows(win.cats, win.total);
+  }
+  line([{t:" 仅记账模式: 只统计消费与记录; 发放/占用/应投/结转/类别额度都不参与计算。",c:COLOR.gray}]);
+  line([{t:" 设置预算即切回预算模式: config set budget <金额>   或   budget default <金额>",c:COLOR.gray}]);
+  blank();
+}
+/* ====================== 类别余额(命令层) ======================
    set category                     查看类别余额表
    set category 餐饮 400 交通 300    一次配置多个类别(原子: 任一对不合法则整体不改)
    set category 餐饮 400 nowarn     只对"该类别超额提示"静默(nowarn|silent|静默); 不写 = 恢复提示
@@ -3094,7 +3211,9 @@ function printCategoryBudget(){
   sectionHead("类别余额", p.label);
   kvRow("总可用余额", [
     {t:"¥"+money(pool), c:COLOR.pure, cls:"glow"},
-    {t:"   (当期预算 ¥"+money(effectiveBudget(p))+" × 消费 "+consumePct()+"%)", c:COLOR.gray}
+    {t: budgetOn()
+        ? "   (当期预算 ¥"+money(effectiveBudget(p))+" × 消费 "+consumePct()+"%)"
+        : "   (仅记账模式 · 未设预算, 无可分配额度)", c:COLOR.gray}
   ], 0);
   kvRow("已配置", [
     {t:"¥"+money(alloc), c:COLOR.pure},
@@ -3120,6 +3239,11 @@ function doSetCategory(args){
     state.settings.categoryMute = {};          // 全清: 静默标记一并清掉
     line([{t:"✓ 已清空全部类别余额", c:COLOR.green}]);
     printCategoryBudget();
+    return;
+  }
+  /* 仅记账模式没有"当期预算 × N%"这个可分配池, 配置额度无从校验 → 拒绝, 而不是按 0 池全部驳回 */
+  if(!budgetOn()){
+    line([{t:"当前是仅记账模式(未设预算), 没有可分配的类别额度。先设置预算(config set budget <金额>)再配置类别余额。", c:COLOR.yellow}]);
     return;
   }
   /* 先整表算完再落 state: 任何一对不合法都不改, 不会出现"改了一半"的中间态。
@@ -3601,14 +3725,20 @@ function doAdd(tokens){
         {t:"  "+cat+" ",c:catColor(cat)},
         {t:"¥"+money(rec.amount),c:COLOR.pure}, {t:"  ("+date+")",c:COLOR.gray},
         {t:"  ["+walletNameOf(wid)+"]",c:COLOR.gray}]);
-  line([{t:"  占用预算 ",c:COLOR.gray},{t:"¥"+money(rec.amount/consumeShare()),c:COLOR.white},
-        {t:"  (消费÷"+consumePct()+"%)  应投货币 ",c:COLOR.gray},{t:"¥"+money(rec.mm),c:COLOR.cyan},
-        {t:"  + 应投指数 ",c:COLOR.gray},{t:"¥"+money(rec.idx),c:COLOR.index},
-        {t:"  = ",c:COLOR.gray},{t:"¥"+money(rec.mm+rec.idx),c:COLOR.green}]);
+  if(!budgetOn()){
+    /* 仅记账模式: 没有占用/应投, 只回一句"这期记到多少了" */
+    line([{t:"  本期消费 ",c:COLOR.gray},{t:"¥"+money(st.consumption),c:COLOR.white},
+          {t:"  ("+st.rows.length+" 笔)  仅记账模式, 不计占用/应投",c:COLOR.gray}]);
+  } else {
+    line([{t:"  占用预算 ",c:COLOR.gray},{t:"¥"+money(rec.amount/consumeShare()),c:COLOR.white},
+          {t:"  (消费÷"+consumePct()+"%)  应投货币 ",c:COLOR.gray},{t:"¥"+money(rec.mm),c:COLOR.cyan},
+          {t:"  + 应投指数 ",c:COLOR.gray},{t:"¥"+money(rec.idx),c:COLOR.index},
+          {t:"  = ",c:COLOR.gray},{t:"¥"+money(rec.mm+rec.idx),c:COLOR.green}]);
+  }
   if(recAmortized(rec)) line(amortSplitLine(rec));
   // overspend notice for this period
   const aw = alertWord(st.ratio);
-  if(aw.t!=="预算内 ✓"){
+  if(budgetOn() && aw.t!=="预算内 ✓"){
     line([
       {t:"⚠ 本期占用 ",c:COLOR.yellow},{t:"¥"+money(st.usedUnits),c:COLOR.yellow,cls:"glow"},
       {t:" / 发放 ¥"+money(st.B),c:COLOR.white},
@@ -3636,7 +3766,9 @@ function amortSplitLine(r){
           {t:"总价 ¥"+money(recTotal(r)),c:COLOR.white},
           {t:" ÷ "+recDays(r)+" 天 = ",c:COLOR.gray},
           {t:"每天 ¥"+money(r.amount),c:COLOR.pure,cls:"hl"},
-          {t:"   (投资按总价记一次: 应投货币 ¥"+money(r.mm)+" + 指数 ¥"+money(r.idx)+", 不再分摊)",c:COLOR.gray}];
+          budgetOn()
+            ? {t:"   (投资按总价记一次: 应投货币 ¥"+money(r.mm)+" + 指数 ¥"+money(r.idx)+", 不再分摊)",c:COLOR.gray}
+            : {t:"   (仅记账模式: 只摊消费, 不计应投)",c:COLOR.gray}];
 }
 /* ------------------------------ amort ---------------------------------- */
 /* 分摊成本: amort <总价> <天数> <类别> [备注..] [@开始日期]
@@ -3691,13 +3823,17 @@ function doAmort(tokens){
         {t:"每天 ¥"+money(rec.amount),c:COLOR.pure,cls:"hl"},
         {t:"   期间 "+date+" ~ "+end, c:COLOR.gray},
         {t:(d.label? ("   ["+d.label+"]") : ""), c:COLOR.gray}]);
-  line([{t:"  投资不分摊(只记总数): 应投货币 ",c:COLOR.gray},{t:"¥"+money(rec.mm),c:COLOR.cyan},
-        {t:"  + 应投指数 ",c:COLOR.gray},{t:"¥"+money(rec.idx),c:COLOR.index},
-        {t:"  = ",c:COLOR.gray},{t:"¥"+money(rec.mm+rec.idx),c:COLOR.green},
-        {t:"   每天占用 ¥"+money(rec.amount/consumeShare()),c:COLOR.gray}]);
+  if(budgetOn()){
+    line([{t:"  投资不分摊(只记总数): 应投货币 ",c:COLOR.gray},{t:"¥"+money(rec.mm),c:COLOR.cyan},
+          {t:"  + 应投指数 ",c:COLOR.gray},{t:"¥"+money(rec.idx),c:COLOR.index},
+          {t:"  = ",c:COLOR.gray},{t:"¥"+money(rec.mm+rec.idx),c:COLOR.green},
+          {t:"   每天占用 ¥"+money(rec.amount/consumeShare()),c:COLOR.gray}]);
+  } else {
+    line([{t:"  仅记账模式: 只摊消费, 不计应投",c:COLOR.gray}]);
+  }
   const st = periodSnapshot();
   const aw = alertWord(st.ratio);
-  if(aw.t!=="预算内 ✓"){
+  if(budgetOn() && aw.t!=="预算内 ✓"){
     line([{t:"⚠ 本期占用 ",c:COLOR.yellow},{t:"¥"+money(st.usedUnits),c:COLOR.yellow,cls:"glow"},
           {t:" / 发放 ¥"+money(st.B),c:COLOR.white},{t:"   "+aw.t,c:aw.c,cls:"glow"}]);
   }
@@ -3846,7 +3982,9 @@ function doRecur(tokens){
           {t:"  ["+walletNameOf(wid)+" 按总价付款]",c:COLOR.gray}]);
     line([{t:"  期间 "+plan.start+" ~ "+plan.end+" ("+plan.days+" 天)",c:COLOR.gray},
           {t:"  →  每天 ¥"+money(rec.amount),c:COLOR.pure,cls:"hl"},
-          {t:"   投资按总价记一次: 货币 ¥"+money(rec.mm)+" + 指数 ¥"+money(rec.idx),c:COLOR.gray}]);
+          budgetOn()
+            ? {t:"   投资按总价记一次: 货币 ¥"+money(rec.mm)+" + 指数 ¥"+money(rec.idx),c:COLOR.gray}
+            : {t:"   仅记账模式: 只摊消费, 不计应投",c:COLOR.gray}]);
   } else {
     const made = [];
     for(const d of plan.dates){
@@ -3863,8 +4001,10 @@ function doRecur(tokens){
           {t:recurEveryLabel(plan.freq)+" ¥"+money(plan.amount),c:COLOR.pure},
           {t:"   期间 "+plan.start+" ~ "+plan.end+" ("+plan.days+" 天)",c:COLOR.gray},
           {t:"  ["+walletNameOf(wid)+" 付款]",c:COLOR.gray}]);
-    line([{t:"  编号 #"+made[0].id+" ~ #"+made[made.length-1].id+"   合计 ¥"+money(plan.total),c:COLOR.pure},
-          {t:"   应投货币 ¥"+money(r2(mm))+" + 指数 ¥"+money(r2(idx)),c:COLOR.gray}]);
+    line([{t:"  编号 #"+made[0].id+" ~ #"+made[made.length-1].id+"   合计 ¥"+money(plan.total),c:COLOR.pure}]
+          .concat(budgetOn()
+            ? [{t:"   应投货币 ¥"+money(r2(mm))+" + 指数 ¥"+money(r2(idx)),c:COLOR.gray}]
+            : []));
     const shown = plan.dates.slice(0,6).join(", ");
     line([{t:"  扣款日: "+shown+(plan.dates.length>6?(" … 共 "+plan.dates.length+" 个扣款日"):""),c:COLOR.gray}]);
     if(plan.splitFallback)
@@ -3872,7 +4012,7 @@ function doRecur(tokens){
   }
   const st = periodSnapshot();
   const aw = alertWord(st.ratio);
-  if(aw.t!=="预算内 ✓"){
+  if(budgetOn() && aw.t!=="预算内 ✓"){
     line([{t:"⚠ 本期占用 ",c:COLOR.yellow},{t:"¥"+money(st.usedUnits),c:COLOR.yellow,cls:"glow"},
           {t:" / 发放 ¥"+money(st.B),c:COLOR.white},{t:"   "+aw.t,c:aw.c,cls:"glow"}]);
   }
@@ -3886,6 +4026,7 @@ function doRecur(tokens){
      · 本期支出 = 消费口径(与 budget 的「本期消费」同一把尺子: 分摊成本按落在本期的天数计),
                 所以各钱包本期支出之和 = 本期消费(未指定钱包的旧记录单列)。
      · 支出对钱包的扣款 = recTotal(): 分摊成本的钱是记账当天一次付掉的, 不能拿"每天金额" amount 去减。
+     · 与预算对照的「钱包 − 预算可用」: 可用为负按 0 计, 差额不超过钱包余额; 原值仍在「可用余额(含结转)」展示。
    单一入口: walletRows()(总览/钱包页/命令共用)、walletBalance()、walletLedger()。
    记录上 rec.wallet 存钱包 **id**(重命名不影响已有记录); 0 = 未指定(钱包功能上线前的旧记录)。 */
 function walletById(id){ return state.wallets.find(w=>w.id===id) || null; }
@@ -3954,11 +4095,14 @@ function walletRows(p){
   return { rows, periodSpend:sm.total, unassigned:(sm.map.get(0)||0) };
 }
 /* 钱包 ↔ 预算 的对照(只读派生, 两边口径互不影响):
-   钱包余额合计 = 手里实际有多少; 可用余额(含结转) = 预算口径下按计划还能花多少。 */
+   钱包余额合计 = 手里实际有多少; 可用余额(含结转) = 预算口径下按计划还能花多少。
+   「钱包 − 预算可用」只对非负的可用余额做差: 可用为负(已透支)按 0 计,
+   否则差额 = 余额 + 透支额, 会大于钱包余额 —— 对照里的可用值不得超过余额。 */
 function walletBudgetCompare(){
   const total = r2(state.wallets.reduce((s,w)=>s+walletBalance(w.id), 0));
   const bal = availableBalance();
-  return { total, bal, diff:r2(total - bal) };
+  const usable = bal>0 ? bal : 0;
+  return { total, bal, usable, diff:r2(total - usable), overdrawn:bal<0 };
 }
 /* 钱包流水(存入 / 取出 / 支出扣款 合并, 按日期倒序)。id 省略 = 全部钱包; limit 省略 = 20 */
 function walletLedger(id, limit){
@@ -4007,11 +4151,17 @@ function printWallets(onlyId){
     {t:"余额 ¥"+money(tb), c:tb<0?COLOR.red:COLOR.green},
     {t:"   本期支出 ¥"+money(ts), c:COLOR.white}
   ], 0);
-  kvRow("与预算对照", [
-    {t:"钱包余额 ¥"+money(cmp.total), c:COLOR.green},
-    {t:"  ↔  可用余额(含结转) ¥"+money(cmp.bal), c:COLOR.cyan},
-    {t:"   "+(cmp.diff>=0 ? "钱包比预算可用多 ¥" : "钱包比预算可用少 ¥")+money(Math.abs(cmp.diff)), c:cmp.diff<0?COLOR.yellow:COLOR.gray}
-  ], 0);
+  if(budgetOn()){
+    kvRow("与预算对照", [
+      {t:"钱包余额 ¥"+money(cmp.total), c:COLOR.green},
+      {t:"  ↔  可用余额(含结转) ¥"+money(cmp.bal), c:COLOR.cyan},
+      {t:"   "+(cmp.diff>=0 ? "钱包比预算可用多 ¥" : "钱包比预算可用少 ¥")+money(Math.abs(cmp.diff))
+        +(cmp.overdrawn ? " (可用为负按 0 计)" : ""), c:cmp.diff<0?COLOR.yellow:COLOR.gray}
+    ], 0);
+  } else {
+    /* 仅记账模式没有"发放 − 占用"的可用余额, 不做对照(避免把 -支出 当成可用余额) */
+    kvRow("记账模式", [{t:"仅记账(未设预算) · 钱包只与消费并排, 不做预算对照", c:COLOR.gray}], 0);
+  }
   line([{t:"  口径: 余额 = 存入 − 取出 − 已付支出(按总价, 截至今天), 手动维护, 不参与预算的发放/占用/结转;", c:COLOR.gray}]);
   line([{t:"        本期支出与 budget 的「本期消费」同口径(分摊按落在本期的天数计)"
            +(unassigned>0 ? ("; 其中 ¥"+money(unassigned)+" 来自未指定钱包的旧记录") : "")
@@ -4235,11 +4385,16 @@ function renderRecordRow(r, opts){
     const w = recWindow(r);
     addSeg(d,{t:"  [分摊"+recDays(r)+"天: 总"+money(recTotal(r))+" → 每天"+money(r.amount)+"  "+w.start+"~"+w.end+"]", c:COLOR.gray});
   }
-  addSeg(d,{t:"  应投货币 ",c:COLOR.cyan}); addSeg(d,{t:"¥"+money(r.mm), c:COLOR.white});
-  addSeg(d,{t:"  应投指数 ",c:COLOR.index}); addSeg(d,{t:"¥"+money(r.idx), c:COLOR.white});
+  /* 应投栏: 仅记账模式下"本来就无需投资"的行不再显示 ¥0.00 应投与「无需投资」按钮
+     (历史记录若还有应投/已投, 仍照常显示, 不隐藏用户数据) */
+  const showInv = budgetOn() || !recNoNeed(r);
+  if(showInv){
+    addSeg(d,{t:"  应投货币 ",c:COLOR.cyan}); addSeg(d,{t:"¥"+money(r.mm), c:COLOR.white});
+    addSeg(d,{t:"  应投指数 ",c:COLOR.index}); addSeg(d,{t:"¥"+money(r.idx), c:COLOR.white});
+  }
   const invSpan = mkSpan("", COLOR.gray);       // 已投小计
   const stSpan  = mkSpan("", COLOR.gray);       // 状态
-  d.appendChild(invSpan); d.appendChild(stSpan);
+  if(showInv){ d.appendChild(invSpan); d.appendChild(stSpan); }
   if(r.note) for(const s of (hl ? hlSegs("  · "+r.note, COLOR.gray, hl) : [{t:"  · "+r.note, c:COLOR.gray}])) addSeg(d,s);
   if(r.place) for(const s of geoPlaceSegs(r.place, "  · ", " ")) addSeg(d,s);
   /* 付款钱包: 与地点一样是行内元信息(方括号灰字); 旧记录(未指定钱包)不显示 */
@@ -4259,19 +4414,22 @@ function renderRecordRow(r, opts){
   const alive = ()=> state.records.indexOf(r) >= 0;
   const refresh = ()=>{
     if(!alive()){
-      invSpan.textContent = ""; stSpan.textContent = "  已失效"; stSpan.style.color = COLOR.gray;
+      if(invSpan) invSpan.textContent = "";
+      if(stSpan){ stSpan.textContent = "  已失效"; stSpan.style.color = COLOR.gray; }
       b.disabled = true; b.className = "tbtn dimmed"; b.textContent = "已失效";
       b.title = "该行对应的记录已被删除或撤销, 请重新 list";
       eb.disabled = true; eb.className = "tbtn dimmed"; eb.textContent = "已失效";
       return;
     }
     const noNeed = recNoNeed(r);
-    const mInv=r.moneyInv||0, iInv=r.indexInv||0;
-    const parts=[]; if(mInv>0) parts.push("已投货币¥"+money(mInv)); if(iInv>0) parts.push("已投指数¥"+money(iInv));
-    invSpan.textContent = parts.length? "  ["+parts.join(" ")+"]" : "";
-    invSpan.style.color = COLOR.gray;
-    const st = recStatus(r);
-    stSpan.textContent = "  "+st.t; stSpan.style.color = st.c;
+    if(invSpan && stSpan){
+      const mInv=r.moneyInv||0, iInv=r.indexInv||0;
+      const parts=[]; if(mInv>0) parts.push("已投货币¥"+money(mInv)); if(iInv>0) parts.push("已投指数¥"+money(iInv));
+      invSpan.textContent = parts.length? "  ["+parts.join(" ")+"]" : "";
+      invSpan.style.color = COLOR.gray;
+      const st = recStatus(r);
+      stSpan.textContent = "  "+st.t; stSpan.style.color = st.c;
+    }
     const f2 = !noNeed && recFullyMoney(r) && recFullyIndex(r);
     b.className = "tbtn " + (f2 ? "on" : "");
     if(noNeed){
@@ -4302,7 +4460,7 @@ function renderRecordRow(r, opts){
     if(!alive()){ line([{t:"#"+r.id+" 所在行已失效(记录已被删除或撤销), 请重新执行 list 查看最新数据。", c:COLOR.yellow}]); refresh(); return; }
     openEdit(r);
   });
-  d.appendChild(b);
+  if(showInv) d.appendChild(b);      // 仅记账模式下无需投资的行不显示投资按钮, 只留 ✎ 编辑
   d.appendChild(eb);
   refresh();   // 初始化行内状态
   term.appendChild(d);
@@ -4409,7 +4567,9 @@ function doList(tokens){
                   : { total:r2(rows.reduce((s,r)=>s+r.amount,0)), amort:0 };
   blank();
   sectionHead("消费记录", rows.length+" 条"+descTxt);
-  line([{t:" 合计 ¥"+money(sm.total)+"   点每行右侧 [标记已投资] 一键勾选, 再点取消。",c:COLOR.gray}]);
+  line([{t:" 合计 ¥"+money(sm.total)
+        + (budgetOn() ? "   点每行右侧 [标记已投资] 一键勾选, 再点取消。"
+                      : "   仅记账模式: 不显示应投/投资按钮, 行右侧只有 ✎ 编辑。"),c:COLOR.gray}]);
   if(sm.amort>0){
     line([{t:" 其中分摊成本 ¥"+money(sm.amort)
            +(winDays>1 ? ("  (行内 ¥ 是每天的口径, 合计按落在筛选窗口内的 "+winDays+" 天计)")
@@ -4598,19 +4758,29 @@ function doUpdate(tokens){
   rec.amortDays = days;
   rec.amortTotal = days>1 ? r2(rec.amount*days) : rec.amount;
   if(rawDate){ const d = cleanDateStr(rawDate); if(d) rec.date=d; }
-  const inv = investOf(recTotal(rec)); rec.mm=inv.mm; rec.idx=inv.idx;
-  rec.moneyInv = Math.min(rec.moneyInv||0, rec.mm);
-  rec.indexInv = Math.min(rec.indexInv||0, rec.idx);
+  /* 仅记账模式不重算应投: investOf() 恒返回 0, 直接写会把历史应投清零并夹掉已投金额 */
+  if(budgetOn()){
+    const inv = investOf(recTotal(rec)); rec.mm=inv.mm; rec.idx=inv.idx;
+    rec.moneyInv = Math.min(rec.moneyInv||0, rec.mm);
+    rec.indexInv = Math.min(rec.indexInv||0, rec.idx);
+  }
   line([{t:"✓ 已更新 #",c:COLOR.green},{t:id,c:COLOR.pure},
         {t:"  "+cat+" ¥"+money(rec.amount)+(days>1 ? ("/天 (总价 ¥"+money(recTotal(rec))+" ÷ "+days+" 天)") : ""),
          c:COLOR.white},
-        {t:"  应投按总价重算: 货币¥"+money(rec.mm)+" 指数¥"+money(rec.idx),c:COLOR.white},
+        budgetOn()
+          ? {t:"  应投按总价重算: 货币¥"+money(rec.mm)+" 指数¥"+money(rec.idx),c:COLOR.white}
+          : {t:"  仅记账模式: 不改应投/已投",c:COLOR.gray},
         {t:(wid!=null ? ("  付款钱包 → "+walletNameOf(wid)) : ""), c:COLOR.gray}]);
 }
 function doPay(tokens){
   // H5: 「全额投资」以前只有界面按钮 —— 这里补上命令通道 pay full [mm|idx] (别名 invest full);
   // 界面按钮也改为回灌这条命令, 两条通道从此对称, 撤销栈也只有一个提交点。
   if((tokens[0]||"").toLowerCase()==="full"){ doPayFull(tokens.slice(1)); return; }
+  /* 仅记账模式不产生应投(见 investOf), 投资池已停用; 历史应投/已投仍留在数据里, 切回预算模式即恢复 */
+  if(!budgetOn()){
+    line([{t:"当前是仅记账模式(未设预算), 不做应投/投资标记。设置预算后自动恢复: config set budget <金额>",c:COLOR.yellow}]);
+    return;
+  }
   const id = numeric(tokens[0]);
   if(id==null){ line([{t:"用法: pay <id> [mm|idx|all|none]   例 pay 3 all;  全额投资: pay full [mm|idx]",c:COLOR.yellow}]); return; }
   const rec = state.records.find(r=>r.id===id);
@@ -4638,6 +4808,10 @@ function doPay(tokens){
    程序化入口(doInvestFull)共用同一份实现 —— 界面按钮改为回灌 pay full 命令;
    因为 mutate() 不可重入(嵌套会压两条撤销), 所以"执行体"不能再自带 mutate。 */
 function investFullRun(kind){
+  if(!budgetOn()){
+    line([{t:"当前是仅记账模式(未设预算), 不做应投/投资。设置预算后自动恢复: config set budget <金额>",c:COLOR.yellow}]);
+    return false;
+  }
   const name = kind==="money" ? "应投货币" : "应投指数";
   const lot = kind==="money" ? INVEST_MONEY_LOT : INVEST_INDEX_LOT;
   const r = investFull(kind);
@@ -4676,14 +4850,15 @@ function doPayFull(rest){
    不是今天这一期(旧实现一律 currentPeriod())。区间与窗口不完全重合时, 表头会标出预算行用的是哪一段。 */
 function printSummaryReport(win, windowName, opts){
   opts = opts || {};
+  const on = budgetOn();                       // 仅记账模式: 没有预算行/占用/应投/结转
   const st = budgetOfWindow(win);              // 预算行口径 = 窗口覆盖的各期合计
   const aw  = alertWord(st.ratio);
   const carry = r2(st.usedUnits - st.B);       // >0 透支; <=0 本期剩余可结转
   const bal = availableBalance(st);
   const title = windowName;
-  if(!opts.noTitle) sectionHead("预算总结", title);
+  if(!opts.noTitle) sectionHead(on ? "预算总结" : "记账总结", title);
   /* 预算行与窗口不是同一段日期时必须说清楚, 否则"窗口 ¥5043.92 / 本期发放 ¥1823.99"还是对不上 */
-  if(st.start !== win.start || st.end !== win.end){
+  if(on && (st.start !== win.start || st.end !== win.end)){
     line([{t:" 预算行口径: "+st.count+" 个记账周期合计 "+st.start+" ~ "+st.end
             +"(发放/消费/结转均按该区间)", c:COLOR.gray}]);
   }
@@ -4707,31 +4882,40 @@ function printSummaryReport(win, windowName, opts){
     const pA = win.total>0? (win.amortTotal/win.total*100).toFixed(1)+"%":"0%";
     rows.push(["其中分摊成本", "¥"+money(win.amortTotal)+"  ("+pA+")", COLOR.gray]);
   }
-  rows.push(["应投货币("+mmPct()+"%)", "¥"+money(win.mmT), COLOR.cyan]);
-  rows.push(["应投指数("+idxPct()+"%)", "¥"+money(win.idxT), COLOR.index]);
-  rows.push(["应投合计", "¥"+money(invTotal), COLOR.green]);
-  rows.push(["本期发放(基准)", "¥"+money(st.B), COLOR.white]);
-  rows.push(["本期消费", "¥"+money(st.consumption), COLOR.pure]);
-  rows.push(["本期占用(消费+应投)", "¥"+money(st.usedUnits), (st.ratio>1?COLOR.red:COLOR.white)]);
-  rows.push(["本期结余/透支", (carry>0?"透支 -":"可结转 +")+money(Math.abs(carry)), carry>0?COLOR.red:COLOR.green]);
-  rows.push(["累计可用余额(含结转)", "¥"+money(bal), bal<0?COLOR.red:COLOR.green]);
-  rows.push(["超额状态", aw.t, aw.c]);
-  for(const [k,v,color] of rows){
-    kvRow(k, v, 0, color, /透支|超额/.test(k) && (carry>0 || aw.t!=="预算内 ✓"));
+  /* 仅记账模式只报消费口径; 应投/发放/占用/结余/可用余额/超额全部不适用 */
+  if(on){
+    rows.push(["应投货币("+mmPct()+"%)", "¥"+money(win.mmT), COLOR.cyan]);
+    rows.push(["应投指数("+idxPct()+"%)", "¥"+money(win.idxT), COLOR.index]);
+    rows.push(["应投合计", "¥"+money(invTotal), COLOR.green]);
+    rows.push(["本期发放(基准)", "¥"+money(st.B), COLOR.white]);
+    rows.push(["本期消费", "¥"+money(st.consumption), COLOR.pure]);
+    rows.push(["本期占用(消费+应投)", "¥"+money(st.usedUnits), (st.ratio>1?COLOR.red:COLOR.white)]);
+    rows.push(["本期结余/透支", (carry>0?"透支 -":"可结转 +")+money(Math.abs(carry)), carry>0?COLOR.red:COLOR.green]);
+    rows.push(["累计可用余额(含结转)", "¥"+money(bal), bal<0?COLOR.red:COLOR.green]);
+    rows.push(["超额状态", aw.t, aw.c]);
+  } else {
+    rows.push(["记账模式", "仅记账(未设预算) · 不计算发放/占用/应投/结转", COLOR.gray]);
   }
-  // visual bar for the period
-  ratioBar(st.ratio, {
-    label: "本期发放进度",
-    sub: "已占用 ¥"+money(st.usedUnits)+" / 发放 ¥"+money(st.B)
-  });
-  line([{t:" 换算口径: 消费÷"+consumePct()+"%=占用; 占用×"+invPct()+"% 应投(货币"+mmPct()+"%/指数"+idxPct()+"%)", c:COLOR.gray}]);
+  for(const [k,v,color] of rows){
+    kvRow(k, v, 0, color, on && /透支|超额/.test(k) && (carry>0 || aw.t!=="预算内 ✓"));
+  }
+  if(on){
+    // visual bar for the period
+    ratioBar(st.ratio, {
+      label: "本期发放进度",
+      sub: "已占用 ¥"+money(st.usedUnits)+" / 发放 ¥"+money(st.B)
+    });
+    line([{t:" 换算口径: 消费÷"+consumePct()+"%=占用; 占用×"+invPct()+"% 应投(货币"+mmPct()+"%/指数"+idxPct()+"%)", c:COLOR.gray}]);
+  } else {
+    line([{t:" 仅记账模式: 只统计消费与记录, 不做 消费→占用→应投 的换算; 设预算后恢复", c:COLOR.gray}]);
+  }
   // category bars（compact 时类别交给饼图图例，避免同一份数据出现两次）
   if(!opts.compact && win.cats.length && win.total>0){
     line([{t:" 类别占比(按消费):",c:COLOR.gray}]);
     catRows(win.cats, win.total);
   }
   // investment payment status recap (未投部分 != 0)
-  const unpaid = win.rows.filter(r=> !(recFullyMoney(r) && recFullyIndex(r)));
+  const unpaid = on ? win.rows.filter(r=> !(recFullyMoney(r) && recFullyIndex(r))) : [];
   if(unpaid.length){
     line([{t:" 未完全投资 ("+unpaid.length+" 笔): 用 pay <id> all 或点右侧按钮", c:COLOR.yellow}]);
     unpaid.slice(0,10).forEach(r=>{
@@ -5004,6 +5188,11 @@ function renderPieChart(box, win){
 function printChartTable(data){
   chartHead("数据明细（消费口径，与柱状图一一对应）");
   for(const b of data.buckets){
+    /* 仅记账模式没有参考额度: 只列金额, 不写"/ 参考 ¥0.00 (—)" */
+    if(!budgetOn()){
+      kvRow(b.name, [{t:"¥"+money(b.total), c:COLOR.green, cls:"glow"}], 0);
+      continue;
+    }
     const pct = b.quota>0 ? (b.total/b.quota*100).toFixed(1)+"%" : "—";
     /* 一行三段配色: 金额与括号里的占比同色(超参考额度=红, 未超=绿), "参考"保持灰,
        这样扫一眼就能定位越线的时段 —— 参考图的明细表就是这个形态。 */
@@ -5017,6 +5206,7 @@ function printChartTable(data){
 }
 function printChartAnalysis(win, data, meta){
   const {buckets, mode, perDay, perDaySpend} = data;
+  const on = budgetOn();                       // 仅记账模式没有发放/占用/额度, 只分析消费本身
   const today = todayYMD();
   const endEff = (win.end < today) ? win.end : today;
   const usedDays = Math.max(1, daysBetween(win.start, endEff)+1);
@@ -5045,11 +5235,15 @@ function printChartAnalysis(win, data, meta){
     kvRow("窗口总消费", "¥"+money(win.total), 0, COLOR.pure);
     kvRow("平均每日消费", "¥"+money(avg)+"   (÷"+usedDays+" 天)", 0, COLOR.white);
   }
-  kvRow("窗口占用(截至今天, 消费÷"+consumePct()+"%)", "¥"+money(usedUnits), 0, COLOR.white);
-  kvRow("参考发放额度", "¥"+money(refGrant)+"   (日均 ¥"+money(perDay)+" × "+usedDays+" 天)", 0, COLOR.white);
-  kvRow("预算使用率", (usage*100).toFixed(1)+"%   "+aw.t, 0, aw.c);
+  if(on){
+    kvRow("窗口占用(截至今天, 消费÷"+consumePct()+"%)", "¥"+money(usedUnits), 0, COLOR.white);
+    kvRow("参考发放额度", "¥"+money(refGrant)+"   (日均 ¥"+money(perDay)+" × "+usedDays+" 天)", 0, COLOR.white);
+    kvRow("预算使用率", (usage*100).toFixed(1)+"%   "+aw.t, 0, aw.c);
+  } else {
+    kvRow("记账模式", "仅记账(未设预算) · 不计算占用/发放/使用率", 0, COLOR.gray);
+  }
   kvRow("峰值"+(mode==="date"?"时段":"类别"), peak ? (peak.name+"  ¥"+money(peak.total)) : "—", 0, COLOR.white);
-  kvRow("超参考额度", over+" / "+buckets.length+" 个"+(mode==="date"?"时段":"类别"), 0, over?COLOR.yellow:COLOR.green);
+  if(on) kvRow("超参考额度", over+" / "+buckets.length+" 个"+(mode==="date"?"时段":"类别"), 0, over?COLOR.yellow:COLOR.green);
   kvRow("零消费", zero+" 个"+(mode==="date"?"时段":"类别"), 0, COLOR.gray);
   kvRow("Top1 类别", top1 ? (top1[0]+"  "+top1pct.toFixed(1)+"%") : "—", 0, top1?catColor(top1[0]):COLOR.gray);
   kvRow("Top3 集中度", top3pct.toFixed(1)+"%", 0, COLOR.white);
@@ -5067,32 +5261,39 @@ function printChartAnalysis(win, data, meta){
   let concl;
   if(win.total<=0){
     concl = meta.name+" 内没有消费记录，图表与指标均按 0 显示；记一笔后再来看趋势。";
-  } else {
+  } else if(on){
     concl = meta.name+" 消费 ¥"+money(spent)+"，占参考预算 "+(usage*100).toFixed(1)+"%（"+aw.t+"）"
           + "；主要支出为 "+(top1?top1[0]:"—")+"（"+top1pct.toFixed(1)+"%）。";
+  } else {
+    /* 仅记账模式没有参考预算, 只报消费与结构 */
+    concl = meta.name+" 消费 ¥"+money(spent)+"，主要支出为 "+(top1?top1[0]:"—")+"（"+top1pct.toFixed(1)+"%）。";
   }
   line([{t:"  "+concl, c:win.total<=0?COLOR.gray:COLOR.white}]);
   const advice = [];
   const th = [...state.settings.thresholds].sort((a,b)=>a-b);
   const warn = th.length ? th[0]/100 : 0.8, overP = th.length ? th[th.length-1]/100 : 1;
   if(win.total<=0){
-    advice.push("暂无消费数据，先记一笔即可生成日 / 周 / 周期 / 月的预算图表。");
+    advice.push("暂无消费数据，先记一笔即可生成日 / 周 / 周期 / 月的消费图表。");
   } else {
-    if(usage>=overP) advice.push("已超出参考发放额度，建议把后续日均消费压到 ¥"+money(perDaySpend)+" 以下，并核对大额支出。");
-    else if(usage>=warn) advice.push("预算进度已进入预警区间，注意后续大额支出。");
-    else advice.push("预算执行平稳，剩余额度可继续按当前节奏使用。");
+    if(on){
+      if(usage>=overP) advice.push("已超出参考发放额度，建议把后续日均消费压到 ¥"+money(perDaySpend)+" 以下，并核对大额支出。");
+      else if(usage>=warn) advice.push("预算进度已进入预警区间，注意后续大额支出。");
+      else advice.push("预算执行平稳，剩余额度可继续按当前节奏使用。");
+    }
     if(top1 && top1pct>=50) advice.push("支出集中在「"+top1[0]+"」（"+top1pct.toFixed(1)+"%），可优先检查这一类的可压缩空间。");
     if(peak && avg>0 && peak.total>2*avg){
       advice.push("峰值 "+peak.name+" 消费 ¥"+money(peak.total)+"，约为日均的 "+(peak.total/avg).toFixed(1)+" 倍，留意一次性大额支出。");
     }
-    if(over>0) advice.push("有 "+over+" 个"+(mode==="date"?"时段":"类别")+"超过日均预算参考线（图中黄色虚线）。");
+    if(on && over>0) advice.push("有 "+over+" 个"+(mode==="date"?"时段":"类别")+"超过日均预算参考线（图中黄色虚线）。");
     if(amortPct>=20) advice.push("分摊成本占 "+amortPct.toFixed(1)+"%，属于固定支出，短期削减空间有限。");
-    const unpaid = win.rows.filter(r=> !(recFullyMoney(r) && recFullyIndex(r)));
+    const unpaid = on ? win.rows.filter(r=> !(recFullyMoney(r) && recFullyIndex(r))) : [];
     if(unpaid.length) advice.push("还有 "+unpaid.length+" 笔未完全投资，可用 pay <id> all 或 pay full 处理。");
   }
   if(!advice.length) advice.push("各项指标平稳，保持当前节奏即可。");
   for(const s of advice) line([{t:"   · "+s, c:COLOR.gray}]);
-  line([{t:"  口径: 柱高与饼图均为消费口径; 参考线 = 该窗口所在周期的日均发放 × "+consumePct()+"% × 桶天数; 分摊成本按落入桶内的天数计入。", c:COLOR.gray}]);
+  line([{t: on
+      ? "  口径: 柱高与饼图均为消费口径; 未设预算, 不画预算参考线、不算占用/使用率; 分摊成本按落入桶内的天数计入。"
+      : "  口径: 柱高与饼图均为消费口径; 参考线 = 该窗口所在周期的日均发放 × "+consumePct()+"% × 桶天数; 分摊成本按落入桶内的天数计入。", c:COLOR.gray}]);
 }
 /* 图表输出的唯一实现: chart 与 report 共用, 不在两处各画一遍。
    type = bar | pie | both；合并后的「总结与图表」固定传 both, 一次同时出柱状图和饼图。 */
@@ -5104,11 +5305,12 @@ function renderChartBody(win, name, isDay, cat, type, opts){
   }
   const data = chartBuckets(win, isDay, cat);
   if(type==="bar" || type==="both"){
-    chartHead("柱状图 · "+(data.mode==="date"?"按时间段":"按类别")+"（虚线 = 日均预算参考）");
+    chartHead("柱状图 · "+(data.mode==="date"?"按时间段":"按类别")
+      + (budgetOn() ? "（虚线 = 日均预算参考）" : "（消费金额）"));
     renderBarChart(chartFrame(), data);
     line([{t:"  "+(data.mode==="date"
         ? "每柱 "+data.buckets[0].days+" 天（长窗口自动合并，最多 "+CHART_MAX_BUCKETS+" 柱）"
-        : "单日没有时间维度，按类别对比；参考线为当日消费额度"), c:COLOR.gray}]);
+        : ("单日没有时间维度，按类别对比"+(budgetOn()?"；参考线为当日消费额度":"；仅记账模式不画参考线"))), c:COLOR.gray}]);
   }
   if(type==="pie" || type==="both"){
     chartHead("饼图 · 类别消费占比");
@@ -5175,15 +5377,22 @@ function buildReportText(md){
   const aw = alertWord(st.ratio);
   H("预算与周期");
   push("记账周期", p.label);
-  push("换算口径", "消费÷"+consumePct()+"%=占用总花费; 其中"+invPct()+"%应投(货币"+mmPct()+"%/指数"+idxPct()+"%)");
-  push("本期发放总预算", moneyF(st.B));
-  push("本期消费", moneyF(st.consumption));
-  push("本期应投合计", moneyF(st.invest));
-  push("本期占用(消费+应投)", moneyF(st.usedUnits));
-  push("本期结余/透支(结转)", (carry>0?"透支 -":"可结转 +")+moneyF(Math.abs(carry)));
-  push("累计可用余额(含结转)", moneyF(bal));
-  push("发放使用率", r2s(st.ratio));
-  push("超额状态", aw.t);
+  if(budgetOn()){
+    push("换算口径", "消费÷"+consumePct()+"%=占用总花费; 其中"+invPct()+"%应投(货币"+mmPct()+"%/指数"+idxPct()+"%)");
+    push("本期发放总预算", moneyF(st.B));
+    push("本期消费", moneyF(st.consumption));
+    push("本期应投合计", moneyF(st.invest));
+    push("本期占用(消费+应投)", moneyF(st.usedUnits));
+    push("本期结余/透支(结转)", (carry>0?"透支 -":"可结转 +")+moneyF(Math.abs(carry)));
+    push("累计可用余额(含结转)", moneyF(bal));
+    push("发放使用率", r2s(st.ratio));
+    push("超额状态", aw.t);
+  } else {
+    /* 仅记账模式: 导出里也只写消费口径, 不留一堆 ¥0.00 的预算/应投行 */
+    push("预算模式", "仅记账(未设预算) —— 不计算发放/占用/应投/结转");
+    push("本期消费", moneyF(st.consumption));
+    push("本期记账笔数", String(st.rows.length));
+  }
   HR();
   H("当前周期消费明细");
   const w=collectWindow(p.start,p.end);
@@ -5192,14 +5401,16 @@ function buildReportText(md){
   if(w.amortTotal>0) push("其中分摊成本(按落在本期的天数计)", moneyF(w.amortTotal));
   for(const [cat,amt] of w.cats){ push("类别·"+esc(cat), moneyF(amt)+" ("+(w.total?amt/w.total*100:0).toFixed(1)+"%)"); }
   HR();
-  H("自动投资换算");
-  push("应投货币 ("+mmPct()+"%口径)", moneyF(w.mmT));
-  push("应投指数 ("+idxPct()+"%口径)", moneyF(w.idxT));
-  push("应投合计", moneyF(r2(w.mmT+w.idxT)));
-  const paid = investTotalsOf(w.rows);
-  push("已投货币", moneyF(paid.mmInv)+" / 应投"+moneyF(w.mmT));
-  push("已投指数", moneyF(paid.idxInv)+" / 应投"+moneyF(w.idxT));
-  HR();
+  if(budgetOn()){
+    H("自动投资换算");
+    push("应投货币 ("+mmPct()+"%口径)", moneyF(w.mmT));
+    push("应投指数 ("+idxPct()+"%口径)", moneyF(w.idxT));
+    push("应投合计", moneyF(r2(w.mmT+w.idxT)));
+    const paid = investTotalsOf(w.rows);
+    push("已投货币", moneyF(paid.mmInv)+" / 应投"+moneyF(w.mmT));
+    push("已投指数", moneyF(paid.idxInv)+" / 应投"+moneyF(w.idxT));
+    HR();
+  }
   H("逐笔记录");
   for(const r of state.records.slice().sort((a,b)=>a.date<b.date?-1:1)){
     const paidSt=recStatus(r).t;
@@ -5207,9 +5418,12 @@ function buildReportText(md){
     const amort = recAmortized(r)
       ? ("  分摊"+recDays(r)+"天("+recWindow(r).start+"~"+recWindow(r).end
          +" 总价¥"+money(recTotal(r))+" → 每天¥"+money(r.amount)+")") : "";
-    L.push("- "+r.date+"  #"+r.id+"  "+esc(r.category)+"  ¥"+money(r.amount)+amort
-          +"  (应投货币¥"+money(r.mm)+" 指数¥"+money(r.idx)
-          +"  已投货币¥"+money(r.moneyInv||0)+" 指数¥"+money(r.indexInv||0)+")  ["+paidSt+"]"
+    /* 仅记账模式下"本来就没有应投"的记录不再写一串 ¥0.00; 历史记录若仍有应投/已投照常导出 */
+    const invTxt = (budgetOn() || ((r.mm||0) + (r.idx||0) > 0))
+      ? ("  (应投货币¥"+money(r.mm)+" 指数¥"+money(r.idx)
+        +"  已投货币¥"+money(r.moneyInv||0)+" 指数¥"+money(r.indexInv||0)+")  ["+paidSt+"]")
+      : "";
+    L.push("- "+r.date+"  #"+r.id+"  "+esc(r.category)+"  ¥"+money(r.amount)+amort+invTxt
           +(r.note?"  "+esc(r.note):"")+(r.place?"  地点:"+esc(r.place):"")
           +(walletNameOf(r.wallet)?"  钱包:"+esc(walletNameOf(r.wallet)):"")
           +(r.created?"  创建:"+r.created:""));   // P2 B-19: 补 created 字段, 用户输入走 esc()
@@ -5244,10 +5458,14 @@ function showSettings(){
   const kv = (k,v)=>kvRow(k,v,0,COLOR.pure);      // 统一渲染器: 配置页不再手写空格对齐
   blank();
   sectionHead("当前配置", APP_VERSION);
-  kv("默认周期预算", "¥"+money(s.budget));
+  kv("预算模式", budgetOn()
+      ? "预算模式   (未设预算写 0 / budget off 可切到仅记账)"
+      : "仅记账模式   (未设预算: 只统计消费与记录, 不算发放/占用/应投/结转)");
+  kv("默认周期预算", budgetOn() ? ("¥"+money(s.budget)) : "未设置   (仅记账模式 → config set budget <金额> 开启预算)");
   const cp = currentPeriod();
-  kv("当期预算", hasBudgetOverride(cp) ? ("¥"+money(effectiveBudget(cp))+"  (自定义, 默认 ¥"+money(s.budget)+")")
-                                       : ("¥"+money(effectiveBudget(cp))+"  (跟随默认)"));
+  kv("当期预算", !budgetOn() ? "—   (仅记账模式)"
+      : (hasBudgetOverride(cp) ? ("¥"+money(effectiveBudget(cp))+"  (自定义, 默认 ¥"+money(s.budget)+")")
+                               : ("¥"+money(effectiveBudget(cp))+"  (跟随默认)")));
   kv("周期模式", modeDesc+"   (设置页 · 周期持续时间 可改)");
   kv("当前周期", cp.label+"   共 "+periodDayCount(cp)+" 天   (截止日: config set periodend <日期>)");
   kv("周起始日", s.weekStart==="mon"?"周一":"周日");
@@ -5256,16 +5474,24 @@ function showSettings(){
   kv("预警阈值", s.thresholds.join("% , ")+"%");
   kv("年化(货币/指数)", (s.rateMoney*100).toFixed(2)+"% / "+(s.rateIndex*100).toFixed(2)+"%");
   const sp = rateSplit();
-  kv("消费/投资比例", "消费 "+consumePct()+"%  |  投资 "+invPct()+"%  (货币 "+r2(sp.mm*100)+"% + 指数 "+r2(sp.idx*100)+"%)");
-  kv("换算(占用)", "占用 = 消费 ÷ "+consumePct()+"%   (config set invest 15 / config set consume 85 可调)");
+  kv("消费/投资比例", "消费 "+consumePct()+"%  |  投资 "+invPct()+"%  (货币 "+r2(sp.mm*100)+"% + 指数 "+r2(sp.idx*100)+"%)"
+      + (budgetOn() ? "" : "   (仅记账模式不参与换算, 设预算后生效)"));
+  kv("换算(占用)", budgetOn()
+      ? ("占用 = 消费 ÷ "+consumePct()+"%   (config set invest 15 / config set consume 85 可调)")
+      : "仅记账模式: 不做 消费→占用→应投 的换算");
   /* 类别余额: 设置页给三个总数 + 明细(每类 已分配 + 实时使用率), 不用打开弹窗也能核对 */
   const cbp = catPool(cp), cba = catAllocated(), cbl = catPoolLeft(cp);
   const cbRows = catBudgetRows(cp);
-  kv("类别余额(总可用)", "¥"+money(cbp)+"   = 当期预算 ¥"+money(effectiveBudget(cp))+" × 消费 "+consumePct()+"%");
+  kv("类别余额(总可用)", budgetOn()
+      ? ("¥"+money(cbp)+"   = 当期预算 ¥"+money(effectiveBudget(cp))+" × 消费 "+consumePct()+"%")
+      : "¥0.00   (仅记账模式: 没有预算池可分)");
   kv("类别余额(已/可配置)", "已配置 ¥"+money(cba)+"   |   可配置 ¥"+money(cbl)+(cbl<0?"   (已超出, 请下调)":""));
-  kv("类别余额(明细)", cbRows.length
-      ? cbRows.map(r=>r.cat+" ¥"+money(r.alloc)+" 已用"+(r.ratio*100).toFixed(0)+"%").join("  ·  ")
-      : "未配置 → set category <类别> <金额> (或在「设置」页的「类别余额」卡里配置)");
+  kv("类别余额(明细)", budgetOn()
+      ? (cbRows.length
+          ? cbRows.map(r=>r.cat+" ¥"+money(r.alloc)+" 已用"+(r.ratio*100).toFixed(0)+"%").join("  ·  ")
+          : "未配置 → set category <类别> <金额> (或在「设置」页的「类别余额」卡里配置)")
+      : (cbRows.length ? "已保留 "+cbRows.length+" 个类别的历史额度, 设置预算后恢复生效"
+                       : "仅记账模式不可配置 (设置预算后可用)"));
   kv("地点模式", s.geoMode==="auto" ? "自动填充地址 (仅 add · 只存行政区名)" : "全手动 (不填则空)");
   kv("腾讯地图 Key", s.geoKey ? (maskGeoKey(s.geoKey)+"   (已配置, 仅存本机)") : "未配置 → config set geokey <Key>");
   kv("当前定位", geoCache.place ? (geoCache.place+"   ["+geoStatus.text+"]") : ("尚未定位  ["+geoStatus.text+"]"));
@@ -5298,6 +5524,14 @@ function forecastData(){
 /* budget 命令末尾的一行简报 */
 function showForecastLine(){
   const f = forecastData();
+  /* 仅记账模式没有额度可"燃尽": 只报日均与按当前节奏推到的期末消费, 不编造结余/超支 */
+  if(!budgetOn()){
+    line([{t:"  消费节奏: 日均 ¥"+money(f.dailyAvg)+"/天", c:COLOR.gray},
+          {t:"  →  期末预计消费 ", c:COLOR.gray},
+          {t:"¥"+money(f.projConsumption), c:COLOR.cyan, cls:"glow"},
+          {t:"  (未设预算, 不计结余/超支)", c:COLOR.gray}]);
+    return;
+  }
   const color = f.projLeft < 0 ? COLOR.red : COLOR.green;
   // 剩余 0 天(本周期最后一天)时不再说"每天可花", 否则会显示"还剩 0 天, 每天可花 ¥850"
   const tail = f.remaining > 0
@@ -5316,6 +5550,17 @@ function doForecast(){
   const row=(k,v,c)=>kvRow(k,v,0,c);      // 统一渲染器(列宽按窗口自适应)
   row("周期天数", f.total+" 天");
   row("已过 / 剩余", f.elapsed+" 天 / "+f.remaining+" 天");
+  if(!budgetOn()){
+    /* 仅记账模式: 没有额度/发放可对照, 只给"已花多少、按这个节奏到期末大概多少" */
+    row("已消费(本期)", "¥"+money(f.spent), COLOR.pure);
+    row("日均消费", "¥"+money(f.dailyAvg), COLOR.yellow);
+    line([{t:"  "+"─".repeat(40), c:COLOR.gray}]);
+    row("期末预测消费", "¥"+money(f.projConsumption), COLOR.cyan);
+    row("剩余天数", f.remaining+" 天", COLOR.white);
+    line([{t:"  提示: 未设预算 → 只推消费节奏, 不判断结余/超支。设置预算后可看发放进度与每日可花。", c:COLOR.gray}]);
+    blank();
+    return;
+  }
   row("本期消费额度("+consumePct()+"%)", "¥"+money(f.allow), COLOR.cyan);
   row("已消费", "¥"+money(f.spent), COLOR.pure);
   row("日均消费", "¥"+money(f.dailyAvg), COLOR.yellow);
@@ -5347,7 +5592,7 @@ function fv(P, rate, years){ return P * Math.pow(1 + rate, years); }
 function doAssets(tokens){
   const rawYears = numeric(tokens[0]);
   const horizon = (rawYears!=null && rawYears>0 && rawYears<=60) ? Math.round(rawYears) : 10;
-  const cash  = availableBalance();
+  const cash  = budgetOn() ? availableBalance() : walletBudgetCompare().total;
   const pm    = moneyInvestedTotal();
   const pi    = indexInvestedTotal();
   const rm    = state.settings.rateMoney  || 0;
@@ -5360,7 +5605,8 @@ function doAssets(tokens){
   sectionHead("资产看板", "年化 货币 "+(rm*100).toFixed(2)+"% / 指数 "+(ri*100).toFixed(2)+"%   (set rate 可改)");
   // 逐行
   const row=(k,v,c)=>kvRow(k,v,0,c);      // 统一渲染器(列宽按窗口自适应)
-  row("现金余额(含结转)", "¥"+money(cash), cash<0?COLOR.red:COLOR.green);
+  /* 仅记账模式没有"预算可用余额", 现金改用钱包余额合计(手动维护的钱), 其余口径不变 */
+  row(budgetOn() ? "现金余额(含结转)" : "钱包余额合计(现金)", "¥"+money(cash), cash<0?COLOR.red:COLOR.green);
   row("货币基金 本金", "¥"+money(pm), COLOR.cyan);
   row("  货币 "+horizon+"年后", "¥"+money(mvM), COLOR.cyan);
   row("指数基金 本金", "¥"+money(pi), COLOR.index);
@@ -5417,12 +5663,24 @@ function refreshHeader(){
     ["周期模式", modeLabel],
     ["周期", p.label],
     ["本期消费", "¥"+money(st.consumption)],
-    ["应投", "¥"+money(st.invest)],
-    ["已投货币", "¥"+money(iMoney)],
-    ["已投指数", "¥"+money(iIndex)],
-    ["可用余额(含结转)", "¥"+money(bal)],
-    ["总资产(现金+基金)", "¥"+money(r2(bal + iMoney + iIndex))],
   ];
+  if(budgetOn()){
+    cells.push(["应投", "¥"+money(st.invest)]);
+    cells.push(["已投货币", "¥"+money(iMoney)]);
+    cells.push(["已投指数", "¥"+money(iIndex)]);
+    cells.push(["可用余额(含结转)", "¥"+money(bal)]);
+    cells.push(["总资产(现金+基金)", "¥"+money(r2(bal + iMoney + iIndex))]);
+  } else {
+    /* 仅记账模式: 没有发放/占用/应投/结转, 顶栏只留"花了多少、记了几笔、钱包还剩多少"。
+       消费口径仍是 collectWindow/periodSnapshot 那一份, 与 budget/summary 的数字对得上。 */
+    const elapsed = Math.max(1, Math.min(periodDayCount(p), daysBetween(p.start, todayYMD())+1));
+    const spent = r2(sumRange(st.rows, p.start, todayYMD()).total);
+    const w = walletBudgetCompare();
+    cells.push(["本期笔数", st.rows.length+" 笔"]);
+    cells.push(["本期日均", "¥"+money(r2(spent/elapsed))]);
+    cells.push(["钱包余额合计", "¥"+money(w.total)]);
+    if(r2(iMoney + iIndex) > 0) cells.push(["基金本金", "¥"+money(r2(iMoney + iIndex))]);
+  }
   for(const [k,v] of cells){
     const d=document.createElement("div"); d.className="stat";
     const kk=document.createElement("span"); kk.className="k"; kk.textContent=k;
@@ -5431,6 +5689,8 @@ function refreshHeader(){
     else if(k==="已投货币"){ vv.className+=" ok"; vv.style.color=COLOR.cyan; }
     else if(k==="已投指数"){ vv.className+=" ok"; vv.style.color=COLOR.index; }
     else if(k==="总资产(现金+基金)") { vv.className+=" ok"; vv.style.color=COLOR.pure; }
+    else if(k==="本期日均") { vv.className+=" ok"; vv.style.color=COLOR.cyan; }
+    else if(k==="钱包余额合计"){ vv.className+=" ok"; vv.style.color=COLOR.pure; }
     d.append(kk,vv); bar.appendChild(d);
   }
   const gap=document.createElement("div"); gap.className="spacer"; bar.appendChild(gap);
@@ -5440,20 +5700,24 @@ function refreshHeader(){
   /* 类别超额/即将超额时, 在「今日预算 / 周期预算」**之前**列出同类圆点与比例;
      未触发的类别完全不渲染(不留空位、不显示 0%), 多项时横向排开。 */
   for(const a of catAlertList(st.p)) al.appendChild(dotPair(a.cat, {cls:a.cls, dot:a.dot, text:a.text}));
-  al.appendChild(dotPair("今日预算", ratioDot(ts.ratio)));
-  al.appendChild(dotPair("周期预算", ratioDot(st.ratio)));
+  /* 仅记账模式没有周期预算额度, 「今日预算」是独立的手动额度, 设了才有意义 */
+  if(budgetOn() || ts.daily!=null) al.appendChild(dotPair("今日预算", ratioDot(ts.ratio)));
+  if(budgetOn()) al.appendChild(dotPair("周期预算", ratioDot(st.ratio)));
   bar.appendChild(al);
   /* 右上角「发放进度」: 与终端里的进度条同一套方形分色条(hbarTrack), 不再用 █░ 字符条。
-     一行显示"方形条 + 百分比", 高度与其它 stat 单元格一致, 不撑高顶部栏。 */
-  const pbb=document.createElement("div"); pbb.className="stat";
-  const lb=document.createElement("span"); lb.className="k"; lb.textContent="发放进度";
-  const tr=document.createElement("span"); tr.className="v";
-  tr.style.color=pb.color;
-  tr.appendChild(hbarTrack(st.ratio, pb.color, {mini:true}));
-  const pct=document.createElement("span");
-  pct.className="hbar-pct"; pct.style.color=pb.color; pct.textContent=pb.pct+"%";
-  tr.appendChild(pct);
-  pbb.append(lb,tr); bar.appendChild(pbb);
+     一行显示"方形条 + 百分比", 高度与其它 stat 单元格一致, 不撑高顶部栏。
+     仅记账模式没有发放, 不渲染这一格。 */
+  if(budgetOn()){
+    const pbb=document.createElement("div"); pbb.className="stat";
+    const lb=document.createElement("span"); lb.className="k"; lb.textContent="发放进度";
+    const tr=document.createElement("span"); tr.className="v";
+    tr.style.color=pb.color;
+    tr.appendChild(hbarTrack(st.ratio, pb.color, {mini:true}));
+    const pct=document.createElement("span");
+    pct.className="hbar-pct"; pct.style.color=pb.color; pct.textContent=pb.pct+"%";
+    tr.appendChild(pct);
+    pbb.append(lb,tr); bar.appendChild(pbb);
+  }
   renderInvestBar();
 }
 /* 理财条: 应投货币/应投指数 的"未投池"累计; 达阈值变绿并出现"一键投资"按钮 */
@@ -5461,13 +5725,19 @@ function renderInvestBar(){
   const host = document.getElementById("investbar");
   if(!host) return;
   host.innerHTML="";
-  host.appendChild(invCluster("money"));
-  host.appendChild(invCluster("index"));
+  /* 仅记账模式不产生应投, 整条理财条不渲染; 但自动写盘提示仍要显示,
+     所以只在这一格没有内容时才把整条收起(空条仍带背景与下边框, 会留一条横线)。 */
+  if(budgetOn()){
+    host.appendChild(invCluster("money"));
+    host.appendChild(invCluster("index"));
+  }
   if(autosaveOn){
     const s=document.createElement("span"); s.className="inv-hint autosave-mark";
     s.textContent="● 自动写盘 → "+(backupFolderName());
     host.appendChild(s);
   }
+  /* #investbar 自身是 display:flex, 用原生 hidden 会被它覆盖, 必须改 display */
+  host.style.display = (budgetOn() || autosaveOn) ? "" : "none";
 }
 function invCluster(kind){
   const m = kind==="money";
@@ -5561,7 +5831,9 @@ function updateAmortHint(){
   s += "）";
   s += "，从 "+chosen.date+" 起";
   s += "\n生效区间: "+chosen.date+" ~ "+addDaysYMD(chosen.date, d.days-1)+"（含首尾，共 "+d.days+" 天）";
-  s += "\n应投按总价一次记入: 货币 ¥"+money(inv.mm)+" + 指数 ¥"+money(inv.idx);
+  s += "\n" + (budgetOn()
+    ? "应投按总价一次记入: 货币 ¥"+money(inv.mm)+" + 指数 ¥"+money(inv.idx)
+    : "仅记账模式: 只摊消费, 不计应投");
   el.className="mhint"; el.textContent=s;
 }
 /* 经常性支出预览: 与提交共用 recurPlan() —— 次数/总价/结束日/是否分摊都在同一处算,
@@ -5658,12 +5930,17 @@ function refreshCatlist(){
 function fillBudgetModal(){
   const p = currentPeriod();
   const cur = effectiveBudget(p);
-  document.getElementById("b_amt").value = cur;
+  /* 仅记账模式没有"当期预算"可回填: 留空, 让输入框不显示一个 ¥0.00 的假值 */
+  document.getElementById("b_amt").value = budgetOn() ? cur : "";
   const ov = hasBudgetOverride(p);
-  document.getElementById("b_hint").textContent =
-    "当前周期: "+p.label+"\n"+
-    "· 应用于当期: 只把本期预算改成该金额 (默认 ¥"+money(state.settings.budget)+" 不变)\n"+
-    "· 设为默认: 改成以后各期的默认预算"+(ov?("\n· 本期当前为自定义 ¥"+money(cur)+", 可用 budget reset 恢复默认"):"");
+  document.getElementById("b_hint").textContent = budgetOn()
+    ? ("当前周期: "+p.label+"\n"+
+       "· 应用于当期: 只把本期预算改成该金额 (默认 ¥"+money(state.settings.budget)+" 不变)\n"+
+       "· 设为默认: 改成以后各期的默认预算"+(ov?("\n· 本期当前为自定义 ¥"+money(cur)+", 可用 budget reset 恢复默认"):"")+
+       "\n· 不设预算: 点下方「不设预算 (仅记账)」—— 只记流水, 不算发放/占用/应投/结转")
+    : ("当前为仅记账模式(未设预算): 只统计消费与记录, 不算发放/占用/应投/结转\n"+
+       "· 填金额后「设为默认」即开启预算模式 (「应用于当期」需先有默认预算)\n"+
+       "· 想继续只记账: 什么都不用改, 直接关闭本面板");
   const db = state.settings.dailyBudget;
   document.getElementById("b_daily").value = (typeof db==="number" && db>0) ? db : "";
   updateDailyHint();
@@ -6228,6 +6505,8 @@ function bindModal(){
   document.getElementById("b_cancel").addEventListener("click",closeBudgetModal);
   document.getElementById("b_current").addEventListener("click",()=>applyBudget("current"));
   document.getElementById("b_default").addEventListener("click",()=>applyBudget("default"));
+  /* 「不设预算」= 回灌 budget off: 与命令行同一条通道(一步撤销, 不另写一套状态改动) */
+  document.getElementById("b_off").addEventListener("click",()=>{ closeBudgetModal(); runCommand("budget off"); });
   document.getElementById("budgetWrap").addEventListener("click",(e)=>{ if(e.target.id==="budgetWrap") closeBudgetModal(); });
   document.getElementById("b_amt").addEventListener("keydown",(e)=>{ if(e.key==="Enter") applyBudget("current"); });
   // 每日可用余额
@@ -6350,7 +6629,7 @@ function argCandidates(c0, slot, tokens, cur){
   }
   if(cmd==="assets"||cmd==="forecast") return [];
   if(cmd==="budget"){
-    if(arg===0) return ["set","default","reset"];
+    if(arg===0) return ["set","default","reset","off"];
     if(arg===1) return ["800","1000","1200","1500","2000"];
     return [];
   }
@@ -6893,13 +7172,25 @@ function renderWalletPage(){
     sum.appendChild(d);
   };
   wstat("钱包余额合计", "¥"+money(cmp.total), cmp.total<0 ? COLOR.red : COLOR.green, "存入 − 取出 − 已付支出");
-  wstat("可用余额(含结转)", "¥"+money(cmp.bal), cmp.bal<0 ? COLOR.red : COLOR.cyan, "预算口径: 发放 − 占用");
-  wstat("钱包 − 预算可用", (cmp.diff>=0 ? "+" : "-")+"¥"+money(Math.abs(cmp.diff)),
-        cmp.diff<0 ? COLOR.yellow : COLOR.white, cmp.diff>=0 ? "钱包里的钱比预算可用多" : "钱包里的钱比预算可用少");
-  wstat("本期预算 / 已消费", "¥"+money(st.B)+" / ¥"+money(st.consumption), COLOR.white,
-        "各钱包本期支出合计 ¥"+money(r2(periodSpend-unassigned)));
+  if(budgetOn()){
+    wstat("可用余额(含结转)", "¥"+money(cmp.bal), cmp.bal<0 ? COLOR.red : COLOR.cyan, "预算口径: 发放 − 占用");
+    wstat("钱包 − 预算可用", (cmp.diff>=0 ? "+" : "-")+"¥"+money(Math.abs(cmp.diff)),
+          cmp.diff<0 ? COLOR.yellow : COLOR.white,
+          cmp.overdrawn ? ("可用余额为负 ¥"+money(Math.abs(cmp.bal))+", 按 0 计; 差额不叠加透支")
+                        : (cmp.diff>=0 ? "钱包里的钱比预算可用多" : "钱包里的钱比预算可用少"));
+    wstat("本期预算 / 已消费", "¥"+money(st.B)+" / ¥"+money(st.consumption), COLOR.white,
+          "各钱包本期支出合计 ¥"+money(r2(periodSpend-unassigned)));
+  } else {
+    /* 仅记账模式: 没有预算可用/发放, 只把钱包与本期消费并排给出 */
+    wstat("本期消费", "¥"+money(st.consumption), COLOR.pure, "消费口径 · 分摊按落在本期的天数计");
+    wstat("本期记账笔数", String(st.rows.length)+" 笔", COLOR.white,
+          "各钱包本期支出合计 ¥"+money(r2(periodSpend-unassigned)));
+    wstat("记账模式", "仅记账", COLOR.cyan, "未设预算 · 不参与发放/占用/结转");
+  }
   host.appendChild(sum);
-  pageLine(host, [{t:"  钱包余额手动维护, 不参与预算的发放 / 占用 / 结转 —— 两边各自计算, 这里只并排对照; 记支出时选钱包, 余额自动扣减(按总价)。", c:COLOR.gray}]);
+  pageLine(host, [{t: budgetOn()
+    ? "  钱包余额手动维护, 不参与预算的发放 / 占用 / 结转 —— 两边各自计算, 这里只并排对照; 记支出时选钱包, 余额自动扣减(按总价)。"
+    : "  钱包余额手动维护; 当前为仅记账模式(未设预算), 钱包只与消费并排展示, 无预算可用/发放/结转可对照。", c:COLOR.gray}]);
   if(periodSpend>0){
     const parts = rows.filter(x=>x.spent>0).map(x=>({ label:x.name, value:x.spent, color:walletColor(state.wallets.indexOf(x.w)) }));
     if(unassigned>0) parts.push({ label:"未指定钱包(旧记录)", value:unassigned, color:COLOR.gray });
@@ -7023,8 +7314,9 @@ function settingsRow(host, label, inputId, placeholder, btnLabel, onOk, inputTyp
 }
 function liveBudget(){
   const p = currentPeriod(), db = state.settings.dailyBudget;
-  return "默认 ¥"+money(state.settings.budget)+" · 当期 ¥"+money(effectiveBudget(p))
-       + " · 每日额度 "+((typeof db==="number" && db>0) ? "¥"+money(db) : "未设");
+  const daily = "每日额度 "+((typeof db==="number" && db>0) ? "¥"+money(db) : "未设");
+  if(!budgetOn()) return "仅记账(未设预算) · "+daily;
+  return "默认 ¥"+money(state.settings.budget)+" · 当期 ¥"+money(effectiveBudget(p))+" · "+daily;
 }
 function livePeriod(){
   const s = state.settings, p = currentPeriod();
@@ -7033,10 +7325,12 @@ function livePeriod(){
 }
 function liveInvest(){
   const sp = rateSplit();
-  return "消费 "+consumePct()+"% · 投资 "+invPct()+"% (货币 "+r2(sp.mm*100)+"% / 指数 "+r2(sp.idx*100)+"%)";
+  return "消费 "+consumePct()+"% · 投资 "+invPct()+"% (货币 "+r2(sp.mm*100)+"% / 指数 "+r2(sp.idx*100)+"%)"
+       + (budgetOn() ? "" : " · 仅记账模式不生效");
 }
 function liveCategory(){
   const cp = currentPeriod(), rows = catBudgetRows(cp);
+  if(!budgetOn()) return "仅记账模式不可配置"+(rows.length ? " ("+rows.length+" 类额度已保留)" : "");
   return rows.length ? ("已配置 "+rows.length+" 类 ¥"+money(catAllocated())+" · 可配置 ¥"+money(catPoolLeft(cp))) : "尚未配置类别余额";
 }
 function liveGeo(){
@@ -7128,16 +7422,24 @@ function boot(){
   // banner
   const t=todayYMD();
   line([{t:"╔═══════════════════════════════════════════════════╗",c:COLOR.green}]);
-  line([{t:"║  ",c:COLOR.green},{t:"BUDGET :: TERM",c:COLOR.cyan,cls:"glow"},{t:"  "+APP_VERSION+"   个人记账 · 自动理财规划",c:COLOR.pure},{t:"   ║",c:COLOR.green}]);
+  line([{t:"║  ",c:COLOR.green},{t:"BUDGET :: TERM",c:COLOR.cyan,cls:"glow"},{t:"  "+APP_VERSION+"   个人记账 · "+(budgetOn()?"自动理财规划":"仅记账模式"),c:COLOR.pure},{t:"   ║",c:COLOR.green}]);
   line([{t:"╚═══════════════════════════════════════════════════╝",c:COLOR.green}]);
-  line([
-    {t:"今日 ",c:COLOR.gray},{t:t,c:COLOR.white},
-    {t:"   模型: 消费÷"+consumePct()+"%=占用预算; 占用×"+invPct()+"% 应投 ",c:COLOR.gray},
-    {t:"货币"+mmPct()+"%",c:COLOR.cyan},{t:"+",c:COLOR.gray},{t:"指数"+idxPct()+"%",c:COLOR.index},
-    {t:"; 剩余结转, 透支下期扣回",c:COLOR.gray}
-  ]);
-  line([{t:"  投资比例可调: ",c:COLOR.gray},{t:"set invest 15",c:COLOR.yellow},
-        {t:" (或 set consume 85 / set ratio 0.85)",c:COLOR.gray}]);
+  if(budgetOn()){
+    line([
+      {t:"今日 ",c:COLOR.gray},{t:t,c:COLOR.white},
+      {t:"   模型: 消费÷"+consumePct()+"%=占用预算; 占用×"+invPct()+"% 应投 ",c:COLOR.gray},
+      {t:"货币"+mmPct()+"%",c:COLOR.cyan},{t:"+",c:COLOR.gray},{t:"指数"+idxPct()+"%",c:COLOR.index},
+      {t:"; 剩余结转, 透支下期扣回",c:COLOR.gray}
+    ]);
+    line([{t:"  投资比例可调: ",c:COLOR.gray},{t:"set invest 15",c:COLOR.yellow},
+          {t:" (或 set consume 85 / set ratio 0.85)",c:COLOR.gray}]);
+  } else {
+    /* 仅记账模式: 没有占用/应投, 首屏不要讲一套用不上的换算 */
+    line([{t:"今日 ",c:COLOR.gray},{t:t,c:COLOR.white},
+          {t:"   仅记账模式(未设预算): 只统计消费与记录, 不算发放/占用/应投/结转",c:COLOR.gray}]);
+    line([{t:"  设置预算即恢复预算口径: ",c:COLOR.gray},{t:"config set budget 1000",c:COLOR.yellow},
+          {t:"  (或 budget default <金额>)",c:COLOR.gray}]);
+  }
   showBudget();
   line([{t:"输入 ",c:COLOR.gray},{t:"help",c:COLOR.yellow},{t:" 查看全部命令；或点上方按钮快速操作。",c:COLOR.gray}]);
   /* 工具栏的「配置 ▾」移除后, 首屏明确指一下配置去哪儿了(省得老用户找按钮) */

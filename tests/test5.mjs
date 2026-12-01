@@ -78,7 +78,7 @@ const IDS = ["1","2"];
   for(const c of ["help ","cls ","undo ","redo ","assets ","forecast ","assets 10 ","nosuchcmd "]){
     eq("M2.34 " + c.trim() + " 无参数候选", cand(c), []);
   }
-  eq("M2.35 budget 子命令", cand("budget "), ["set","default","reset"]);
+  eq("M2.35 budget 子命令", cand("budget "), ["set","default","reset","off"]);
   eq("M2.36 budget set 金额", cand("budget set "), ["800","1000","1200","1500","2000"]);
   eq("M2.37 set 子命令", cand("set ").slice(0,3), ["budget","daily","invest"]);
   eq("M2.38 set rate 的取值", cand("set rate "), ["money","index"]);
