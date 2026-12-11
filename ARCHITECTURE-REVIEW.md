@@ -705,6 +705,18 @@ v0.0.6 起把这套做法写成了脚本 `tests/mutate-amort.mjs`（一次跑全
 
 ## 10. 各版变更对既有结论的影响
 
+### v0.1.4：余额确认 —— 金额超过所选钱包余额时提示「余额不足」
+
+| 既有结论 | 本版影响 | 依据 |
+| --- | --- | --- |
+| 钱包余额 = 存入 − 取出 − 已付支出（总价、截至今天），纯派生 | **未改**。新增只读判定 `walletFunds(id, amount, date)`：余额取 `walletBalanceAt(id, date)`（按**记账日**，与转账同一口径），金额取**总价**（分摊比总价）| test14 J1–J9 |
+| 钱包转账的余额校验 = 硬约束 | 改为复用同一份 `walletFunds()`（`walletBalanceAt` 不再在转账里单点调用），文案与"整笔拒绝"行为不变 | test14 I15、`m_xfer_balance` |
+| `add` / `amort` 的终端回执 | 余额不足时在 `✓ 已记入` 之后**多一行** `⚠ 钱包「X」余额不足 …`；**不改**记录字段、撤销步数、统计口径（只提示不拦账） | test14 J3、`m_bal_hint_add` / `m_bal_hint_amort` |
+| 「记一笔」单笔消费面板 | 新增 `#f_hint`（`mhint bad` 样式）；`updateAddHint()` 在 `setModalTab()` / 金额 / 日期 / 钱包下拉变化时重算，与终端同一句措辞（`walletShortSegs`）；**编辑态不提示**（`update` 比改后金额，而余额已扣过原金额 → 直接比会误报）。提交仍拼命令回灌 `runCommand` | test14 J10–J12、`m_bal_hint_live` / `m_bal_hint_edit` |
+| 「按记账日判余额」 | 未来到账的钱能付当天的账；用"今天"的余额判未来支出会误报 —— 判定必须走 `walletBalanceAt` | test14 J6、`m_bal_hint_today` |
+| 命令表 / 参数补全 | **不变**：只改 `add` / `amort` 的说明文字，无新主名/别名/参数 | test4、test5 |
+| 回归装置 | `test14` +12（**269**）；`mutate-amort` +5（**142**）全被抓住；全量 **1764** 全绿 | §7.1、§7.2、README v0.1.4 |
+
 ### v0.1.3：不设预算时的仅记账模式 —— 没有预算就只记流水
 
 | 既有结论 | 本版影响 | 依据 |

@@ -92,6 +92,8 @@ export function loadApp(opts = {}){
     walletOpsSum, walletPaidSum, walletTransfer, defaultWallet, findWalletByName, pickWalletId, walletNameOf,
     normalizeWallets, ensureWallets, cleanWalletName, nextWalletId, printWallets, printWalletLog,
     findWalletToken, findMarkedToken, quoteWallet, WALLET_NAME_MAX, DEFAULT_WALLET_NAME,
+    /* v0.1.4 余额确认: 付款前余额判定与提示文案(记支出 / 分摊 / 转账共用) */
+    walletFunds, walletShortSegs, walletShortText, walletSelectId, updateAddHint,
     /* v0.1.0 三页外壳 + 钱包页 + 「记一笔」支付钱包下拉 */
     showPage, renderWalletPage, buildWalletCard, buildWalletNewCard, openWalletForm,
     afterPageCommand, clearPageEcho, bindPages, HOME_IDS, PAGE_IDS, PAGE_KEYS,

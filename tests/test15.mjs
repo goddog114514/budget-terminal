@@ -259,10 +259,10 @@ const barText = (S) => String(($(S,"statusbar")||{}).textContent || "");
 /* ================= G. 版本 / 文档 / 规范 ================= */
 {
   const S = mk();
-  eq("G1 APP_VERSION = v0.1.3", S.APP_VERSION, "v0.1.3");
-  ok("G2 README 有 v0.1.3 更新记录", has(readme, "### v0.1.3"));
+  eq("G1 APP_VERSION = v0.1.4", S.APP_VERSION, "v0.1.4");
+  ok("G2 README 有 v0.1.4 更新记录", has(readme, "### v0.1.4"));
   ok("G3 help 能查到 budget off", has(run(S,"help"), "budget off"));
-  ok("G4 index.html 注释里不写版本号", !/\/\*[\s\S]{0,200}?v0\.1\.3/.test(html));
+  ok("G4 index.html 注释里不写版本号", !/\/\*[\s\S]{0,200}?v0\.1\.4/.test(html));
   ok("G5 README 命令参考写明 0 = 取消预算", has(readme, "仅记账"));
 }
 

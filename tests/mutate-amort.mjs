@@ -365,7 +365,8 @@ const MUTANTS = [
   ["m_xfer_same", "test14.mjs", "允许转给自己(同一钱包互转制造两条无效流水)",
    ['  if(from.id===to.id){ line([{t:"转出与转入是同一个钱包「"+from.name+"」, 无需转账。",c:COLOR.yellow}]); return; }\n', ""]],
   ["m_xfer_balance", "test14.mjs", "转账不检查源钱包余额(可以转出不存在的钱)",
-   ['  if(available < n){', '  if(false){']],
+   ['  const funds = walletFunds(from.id, n, date);   // 与记支出同一份余额判定(余额按转账日算)\n  if(funds){',
+    '  const funds = walletFunds(from.id, n, date);   // 与记支出同一份余额判定(余额按转账日算)\n  if(false){']],
   ["m_xfer_norm", "test14.mjs", "归一化丢掉 xid(备份导入后转账退化成两笔普通流水)",
    ['    if(typeof o.xid==="string" && /^[A-Za-z0-9_-]{1,64}$/.test(o.xid)) op.xid = o.xid;\n', ""]],
   ["m_xfer_del_pair", "test14.mjs", "删钱包不删对方那半笔转账(留下凭空转入)",
@@ -389,6 +390,19 @@ const MUTANTS = [
   ["m_ledger_catalert", "test15.mjs", "仅记账模式仍跑类别预警(顶栏亮出不存在的超额)",
    ["function catAlertList(p){\n  if(!budgetOn()) return [];",
     "function catAlertList(p){"]],
+  /* v0.1.4 · 余额确认: 记支出超过钱包余额时的提示 */
+  ["m_bal_hint_add", "test14.mjs", "记支出不再提示余额不足(超额付款静默通过)",
+   ['  if(funds) line(walletShortSegs(funds));\n  if(!budgetOn()){', '  if(!budgetOn()){']],
+  ["m_bal_hint_amort", "test14.mjs", "分摊成本不提示余额不足(比的是每天金额/干脆不比)",
+   ['  if(funds) line(walletShortSegs(funds));\n  line([{t:"  分摊 ",c:COLOR.gray},',
+    '  line([{t:"  分摊 ",c:COLOR.gray},']],
+  ["m_bal_hint_today", "test14.mjs", "余额判定用「今天」而不是记账日(未来到账的钱被当成今天就有)",
+   ['  const balance = walletBalanceAt(id, date || todayYMD());',
+    '  const balance = walletBalance(id);']],
+  ["m_bal_hint_live", "test14.mjs", "弹窗打开/切选项卡不重算余额提示(内联提示永远空白)",
+   ['  updateRecurHint();\n  updateAddHint();', '  updateRecurHint();']],
+  ["m_bal_hint_edit", "test14.mjs", "编辑旧记录也照提示(余额已扣过原金额 → 把 30 改成 480 误报不足)",
+   ['  if(modalMode==="edit"){ el.className = "mhint"; el.textContent = ""; return; }\n', ""]],
 ];
 
 const tmp = os.tmpdir();

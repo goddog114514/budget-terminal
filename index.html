@@ -666,6 +666,7 @@
       <input id="f_place" placeholder="如 广东省深圳市南山区">
       <label>支付钱包 — 这笔从哪个钱包出钱(默认钱包不用改; 余额在「钱包」页维护)</label>
       <select id="f_wallet" aria-label="支付钱包"></select>
+      <div class="mhint" id="f_hint"></div>
     </div>
     <!-- 分摊成本: 总价 ÷ 分摊天数 → 每天; 投资只按总价记一次 -->
     <div class="mpanel hide" id="mp_amort">
@@ -861,7 +862,7 @@
    ========================================================================== */
 
 const LS_KEY = "budget_term_v1";
-const APP_VERSION = "v0.1.3";          // 版本号(与 git tag 对应)
+const APP_VERSION = "v0.1.4";          // 版本号(与 git tag 对应)
 /* ---- 钱包 · 口径 ----
    钱包 = 付款账户(现金 / 微信 / 支付宝 / 银行卡…), 余额**手动维护**:
      · 余额不参与预算的发放/占用/结转口径, 与预算各自独立(只做对照展示);
@@ -2377,8 +2378,8 @@ const COMMANDS = [
   { n:["budget"], sub:true,                        u:"budget default <金额>",            d:"调整默认预算(以后各期), budget reset 取消当期覆盖; 写 0 = 取消预算(仅记账)" },
   { n:["budget"], sub:true,                        u:"budget off",                      d:"取消预算 → 仅记账模式: 只统计消费与记录, 不算发放/占用/应投/结转; 设回预算即恢复" },
   { n:["forecast","burn","predict"],               u:"forecast",                        d:"燃尽预测: 按日均消费预测期末结余/超支与每日可花" },
-  { n:["add","a"],                                 u:"add <金额> <类别> [备注..] [@日期] [#地点] [$钱包]", d:"add 50 餐饮 午餐  或  add @2027-03-05 300 购物 外套; 自动模式会填行政区地名; $钱包 = 用哪个钱包付款(不写 = 默认钱包)" },
-  { n:["amort","amortize"],                        u:"amort <总价> <天数> <类别> [备注..] [@开始日期] [#地点] [$钱包]", d:"分摊成本: 总价按天数摊到每天, 投资只按总价记一次, 如 amort 3000 365 房租 年付 (天数可写 12月); 不自动定位; 钱包按总价一次扣款" },
+  { n:["add","a"],                                 u:"add <金额> <类别> [备注..] [@日期] [#地点] [$钱包]", d:"add 50 餐饮 午餐  或  add @2027-03-05 300 购物 外套; 自动模式会填行政区地名; $钱包 = 用哪个钱包付款(不写 = 默认钱包); 金额超过该钱包余额会提示余额不足(仅提示)" },
+  { n:["amort","amortize"],                        u:"amort <总价> <天数> <类别> [备注..] [@开始日期] [#地点] [$钱包]", d:"分摊成本: 总价按天数摊到每天, 投资只按总价记一次, 如 amort 3000 365 房租 年付 (天数可写 12月); 不自动定位; 钱包按总价一次扣款, 超过余额会提示余额不足" },
   { n:["recur","repeat"],                          u:"recur <金额> <类别> <持续> <频率> [@起始日] [分摊] [$钱包] [备注..]", d:"经常性支出: 每<频率>付一次, 持续一段; 默认生成多笔记录, 加「分摊」记一笔分摊成本, 如 recur 100 房租 12月 月 @2027-09-01" },
   { n:["wallet","acct"],                           u:"wallet [子命令]",                d:"钱包(付款账户): 不带参数=总览; 子命令见下, 也可在「钱包」页点按钮(同样回灌命令)" },
   { n:["wallet"], sub:true,                        u:"wallet add <名称> [初始余额] [备注..]", d:"新建钱包, 例 wallet add 微信 500; 初始余额记为第一条流水" },
@@ -3713,6 +3714,7 @@ function doAdd(tokens){
   if(!date){ line([{t:"日期无效，格式 @YYYY-MM-DD",c:COLOR.yellow}]); return; }
   const wid = pickWalletId(rawWallet);   // 钱包不存在则整笔不入账(校验在落账之前)
   if(wid==null) return;
+  const funds = walletFunds(wid, amt, date);   // 本笔金额 vs 该钱包在记账日的余额(只提示, 不拦账)
   const rec = makeRecord(amt, cat, note, date);
   rec.wallet = wid;
   if(rawPlace!=null) rec.place = (rawPlace==="-"||rawPlace==="off") ? "" : normalizePlace(rawPlace);
@@ -3723,8 +3725,9 @@ function doAdd(tokens){
   const bar = progressBar(st.ratio);
   line([{t:"✓ 已记入 #",c:COLOR.green},{t:rec.id,c:COLOR.pure,cls:"hl"},
         {t:"  "+cat+" ",c:catColor(cat)},
-        {t:"¥"+money(rec.amount),c:COLOR.pure}, {t:"  ("+date+")",c:COLOR.gray},
+        {t:"¥"+money(rec.amount),c:COLOR.pure},         {t:"  ("+date+")",c:COLOR.gray},
         {t:"  ["+walletNameOf(wid)+"]",c:COLOR.gray}]);
+  if(funds) line(walletShortSegs(funds));
   if(!budgetOn()){
     /* 仅记账模式: 没有占用/应投, 只回一句"这期记到多少了" */
     line([{t:"  本期消费 ",c:COLOR.gray},{t:"¥"+money(st.consumption),c:COLOR.white},
@@ -3807,6 +3810,7 @@ function doAmort(tokens){
   if(!date){ line([{t:"日期无效，格式 @YYYY-MM-DD",c:COLOR.yellow}]); return; }
   const wid = pickWalletId(rawWallet);   // 钱包按**总价**一次扣款(不是每天扣)
   if(wid==null) return;
+  const funds = walletFunds(wid, total, date);   // 余额比的是总价(与扣款口径一致), 只提示不拦账
   const rec = makeRecord(total, cat, note, date, d.days);
   rec.wallet = wid;
   if(rawPlace!=null) rec.place = (rawPlace==="-"||rawPlace==="off") ? "" : normalizePlace(rawPlace);
@@ -3817,6 +3821,7 @@ function doAmort(tokens){
         {t:"  "+cat+" ",c:catColor(cat)},
         {t:"总价 ¥"+money(recTotal(rec)),c:COLOR.pure}, {t:"  ("+date+" 起)",c:COLOR.gray},
         {t:"  ["+walletNameOf(wid)+" 按总价付款]",c:COLOR.gray}]);
+  if(funds) line(walletShortSegs(funds));
   line([{t:"  分摊 ",c:COLOR.gray},
         {t:rec.amortDays+" 天",c:COLOR.cyan},
         {t:" → ",c:COLOR.gray},
@@ -4069,6 +4074,31 @@ function walletBalance(id){
 function walletBalanceAt(id, upTo){
   return r2(walletOpsSum(id,upTo) - walletPaidSum(id,upTo));
 }
+/* 付款前的余额校验(单一入口): 记支出 / 分摊成本 / 钱包转账都从这里取"这笔钱够不够"。
+   余额按**记账日期**的口径(walletBalanceAt): 只算截至该日的手动流水与已发生支出,
+   未来日期的支出不提前扣款 —— 拿今天的余额去判未来的账会误报。
+   amount 一律**总价**口径(分摊成本是总价一次扣, 不是每天扣)。
+   返回 null = 够付(或钱包不存在); 否则 { wallet, balance, need, gap }。
+   是否中止由调用方决定: 记支出只提示(余额是手动维护的软对照, 不替用户拦账), 转账直接拒绝。 */
+function walletFunds(id, amount, date){
+  const w = walletById(id);
+  if(!w) return null;
+  const balance = walletBalanceAt(id, date || todayYMD());
+  const need = r2(amount);
+  if(!(need > balance)) return null;
+  return { wallet:w, balance, need, gap:r2(need-balance) };
+}
+/* 余额不足的提示文案(终端一行与「记一笔」表单内联提示共用同一份措辞) */
+function walletShortSegs(f){
+  const name = f.wallet.name;
+  return [{t:"⚠ 钱包「"+name+"」余额不足: ",c:COLOR.yellow},
+          {t:"余额 ¥"+money(f.balance),c:COLOR.white},
+          {t:" < 本笔 ¥"+money(f.need),c:COLOR.yellow},
+          {t:"  (差 ¥"+money(f.gap)+")",c:COLOR.gray},
+          {t:"  记账后余额 -¥"+money(f.need-f.balance),c:COLOR.gray},
+          {t:"  可 wallet in "+(name.indexOf(" ")>-1 ? quote(name) : name)+" "+money(f.gap)+" 补记流水",c:COLOR.gray}];
+}
+function walletShortText(f){ return walletShortSegs(f).map(s=>s.t).join(""); }
 /* 当前周期每个钱包的已支出(消费口径): 与 collectWindow 同一行筛选 / 同一金额口径 */
 function walletSpendMap(p){
   const win = collectWindow(p.start, p.end), m = new Map();
@@ -4251,9 +4281,9 @@ function walletTransfer(rest){
   if(n==null){ line([{t:"金额无效(需为 ≥ ¥0.01 的数字)。"+usage, c:COLOR.yellow}]); return; }
   const date = cleanDateStr(a.date);
   if(!date){ line([{t:"日期无效，格式 @YYYY-MM-DD",c:COLOR.yellow}]); return; }
-  const available = walletBalanceAt(from.id, date);
-  if(available < n){
-    line([{t:"⚠ 钱包「"+from.name+"」截至 "+date+" 只有 ¥"+money(available)+", 不够转出 ¥"+money(n)+"。",c:COLOR.yellow}]);
+  const funds = walletFunds(from.id, n, date);   // 与记支出同一份余额判定(余额按转账日算)
+  if(funds){
+    line([{t:"⚠ 钱包「"+from.name+"」截至 "+date+" 只有 ¥"+money(funds.balance)+", 不够转出 ¥"+money(n)+"。",c:COLOR.yellow}]);
     return;
   }
   const note = a.tokens.slice(3).map(unescapeArg).join(" ");
@@ -5794,6 +5824,7 @@ function setModalTab(tab){
     : (MODAL_TITLES[modalTab] || MODAL_TITLES.add);
   updateAmortHint();
   updateRecurHint();
+  updateAddHint();
 }
 /* 分摊预览: 总价 ÷ 天数 = 每天; 非法输入用黄色说明原因并阻止提交(输入框加 input 监听, 实时更新) */
 function updateAmortHint(){
@@ -6483,6 +6514,11 @@ function bindModal(){
   ["fa_total","fa_days","fa_date"].forEach(id=>{
     const el=document.getElementById(id); if(el) el.addEventListener("input",updateAmortHint);
   });
+  /* 单笔消费: 金额 / 日期 / 支付钱包 任一改动都重算余额提示 */
+  ["f_amt","f_date","f_wallet"].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){ el.addEventListener("input",updateAddHint); el.addEventListener("change",updateAddHint); }
+  });
   /* 经常性支出: 金额/持续/起始日/分摊勾选 输入即重算; 两个下拉用 change; Enter 提交 */
   ["fr_amt","fr_dur","fr_date"].forEach(id=>{
     const el=document.getElementById(id);
@@ -6932,6 +6968,7 @@ function refreshWalletSelects(){
     for(const w of state.wallets) if(w.id!==def.id) opt(w.name, w.name);
     sel.value = (cur && cur!==def.name && findWalletByName(cur)) ? cur : "";
   }
+  updateAddHint();                           // 钱包/余额变了, 表单里的余额提示跟着重算
 }
 function setWalletSelect(id, walletId){
   const sel = document.getElementById(id);
@@ -6941,6 +6978,27 @@ function modalWalletPart(id){
   const sel = document.getElementById(id);
   const v = sel ? String(sel.value || "") : "";
   return (v && v!==defaultWallet().name) ? " "+quoteWallet(v) : "";
+}
+/* 下拉里选中的钱包 id(下拉的 value = 钱包名, 空串 = 默认钱包) */
+function walletSelectId(id){
+  const sel = document.getElementById(id);
+  const v = sel ? String(sel.value || "") : "";
+  const w = v ? findWalletByName(v) : null;
+  return (w || defaultWallet()).id;
+}
+/* 单笔消费的余额提示: 输入金额/切换钱包/改日期即算"这笔从所选钱包出够不够",
+   判定与命令共用 walletFunds(提交后 doAdd 还会在终端报一次, 措辞同源)。
+   编辑态不提示: update 比的是"改后金额", 而余额里已经扣过这条记录的原金额,
+   直接比会误报(把 50 改成 60 也可能报不足) —— 要看余额请去「钱包」页。 */
+function updateAddHint(){
+  const el = document.getElementById("f_hint");
+  if(!el) return;
+  if(modalMode==="edit"){ el.className = "mhint"; el.textContent = ""; return; }
+  const amt = input2num(document.getElementById("f_amt").value);
+  const date = document.getElementById("f_date").value || todayYMD();
+  const f = (amt!=null && amt>0) ? walletFunds(walletSelectId("f_wallet"), amt, date) : null;
+  el.className = "mhint" + (f ? " bad" : "");
+  el.textContent = f ? walletShortText(f) : "";
 }
 
 /* ---- 钱包页: 全部按当前 state 现算(数据只从 walletRows()/walletLedger() 取, 与 wallet 命令同源) ---- */

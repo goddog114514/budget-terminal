@@ -565,10 +565,52 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
   ok("I26 wallet 用法里包含 tr", /wallet tr <转出钱包>/.test(out(A)), "");
 }
 
+/* ========== J. 余额确认: 记支出超过所选钱包余额时提示「余额不足」 ==========
+   口径: 金额(分摊按总价) vs 该钱包在**记账日**的余额; 只提示不拦账(余额是手动维护的软对照)。 */
+{
+  const S = seeded();                        // 默认钱包 1000 / 微信 500 / 现金 5000
+  const o1 = run(S, "add 1200 购物 外套 $微信");
+  ok("J1 金额 > 钱包余额 → 提示余额不足(带余额与本笔金额)",
+     /余额不足/.test(o1) && /余额 ¥500\.00/.test(o1) && /本笔 ¥1200\.00/.test(o1), o1);
+  ok("J2 提示里有差额与补流水建议", /差 ¥700\.00/.test(o1) && /wallet in 微信 700\.00/.test(o1), o1);
+  eq("J3 只提示不拦账: 照常入账, 余额可为负",
+     [S.state.records.length, S.walletBalance(wid(S,"微信"))], [1, -700]);
+  ok("J4 金额 ≤ 余额时不提示", !/余额不足/.test(run(S, "add 100 餐饮 午餐 $现金")), out(S));
+  ok("J5 默认钱包够付时不提示", !/余额不足/.test(run(S, "add 100 餐饮 午餐")), out(S));
+
+  /* 余额按记账日算: 当天到账的钱能付当天的账(拿"今天"的余额判会误报) */
+  const F = mk(), defId = wid(F, "默认钱包");
+  run(F, "wallet in 默认钱包 100 @2027-09-02");
+  const f1 = run(F, "add 100 餐饮 @2027-09-02");
+  ok("J6 按记账日判定: 当天到账可付当天支出(今日余额仍是 0)", !/余额不足/.test(f1) && F.walletBalance(defId)===0, f1);
+  ok("J7 记账日余额不够时仍提示", /余额不足/.test(run(F, "add 100 餐饮 @2027-08-29")), out(F));
+
+  const A = seeded();
+  const oa = run(A, "amort 800 30 房租 $微信");
+  ok("J8 分摊比的是总价(不是每天金额)", /余额不足/.test(oa) && /本笔 ¥800\.00/.test(oa), oa);
+  eq("J9 分摊照常入账, 钱包按总价扣", [A.state.records.length, A.walletBalance(wid(A,"微信"))], [1, -300]);
+
+  const M = seeded(); M.openAdd();            // 「记一笔」表单里的内联提示(走真实入口: setModalTab 重算)
+  $(M,"f_amt").value = "600"; $(M,"f_wallet").value = "微信"; M.setModalTab("add");
+  const hint = $(M,"f_hint");
+  ok("J10 弹窗内联提示: 选钱包+填金额即显示余额不足",
+     /余额不足/.test(hint.textContent) && has(hint, "bad"), hint.textContent);
+  $(M,"f_amt").value = "100"; M.setModalTab("add");
+  ok("J11 金额改回够付后提示消失", hint.textContent === "" && !has(hint, "bad"), hint.textContent);
+
+  /* 编辑态不提示: update 比的是"改后金额", 而余额里已经扣过这条记录的原金额, 直接比会误报 */
+  const E = seeded();
+  run(E, "add 30 餐饮 午餐 $微信");            // 微信 500 → 470
+  E.openEdit(E.state.records[0]);
+  $(E,"f_amt").value = "480"; E.setModalTab("add");
+  ok("J12 编辑旧记录不显示余额提示(避免把 30 改成 480 误判成不足)",
+     $(E,"f_hint").textContent === "" && !has($(E,"f_hint"), "bad"), $(E,"f_hint").textContent);
+}
+
 /* ================= H. 规范自检 ================= */
 {
-  eq("H1 版本号 v0.1.3", mk().APP_VERSION, "v0.1.3");
-  ok("H2 README 当前版本 = v0.1.3", /当前版本：\*\*v0\.1\.3\*\*/.test(readme), "");
+  eq("H1 版本号 v0.1.4", mk().APP_VERSION, "v0.1.4");
+  ok("H2 README 当前版本 = v0.1.4", /当前版本：\*\*v0\.1\.4\*\*/.test(readme), "");
   ok("H3 README 有钱包章节与三页说明", /^## 钱包/m.test(readme) && /主页 \/ 钱包 \/ 设置|三页|三个页面/.test(readme) && /设置页/.test(readme), "");
   ok("H4 .page-hide 带 !important(主页元素自带 display:flex, 会盖掉原生 [hidden])", /\.page-hide\{display:none !important;\}/.test(html), "");
   ok("H5 页面导航有三项且 data-page 齐全", ['data-page="home"','data-page="wallet"','data-page="settings"'].every(s => html.includes(s)), "");
