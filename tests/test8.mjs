@@ -333,32 +333,32 @@ function geoApp(opts={}){
 {
   const S = loadApp(); S.boot(); S.clearTerm();
   S.openAdd();
-  S.__doc.getElementById("f_amt").value="50";
-  S.__doc.getElementById("f_cat").value="餐饮";
-  S.__doc.getElementById("f_date").value="2027-08-30";
-  S.__doc.getElementById("f_note").value="";
-  S.__doc.getElementById("f_place").value="北京市 海淀区";
+  S.__doc.getElementById("add_amt").value="50";
+  S.__doc.getElementById("add_cat").value="餐饮";
+  S.__doc.getElementById("add_date").value="2027-08-30";
+  S.__doc.getElementById("add_note").value="";
+  S.__doc.getElementById("add_place").value="北京市 海淀区";
   S.submitModal();
   ok("GEO.74 弹窗新增回灌 #地点", S.state.records[0].place==="北京市 海淀区", JSON.stringify(S.state.records[0].place));
   ok("GEO.75 回灌的命令把 # 包在引号内", S.__doc.getElementById("cmdline").value.includes('"#北京市 海淀区"'), S.__doc.getElementById("cmdline").value);
   S.openEdit(S.state.records[0]);
-  ok("GEO.76 编辑弹窗预填地点", S.__doc.getElementById("f_place").value==="北京市 海淀区");
-  S.__doc.getElementById("f_place").value="";
+  ok("GEO.76 编辑弹窗预填地点", S.__doc.getElementById("add_place").value==="北京市 海淀区");
+  S.__doc.getElementById("add_place").value="";
   S.submitModal();
   ok("GEO.77 编辑清空地点回灌 #- 并真的清掉",
      S.state.records[0].place==="" && S.__doc.getElementById("cmdline").value.includes("#-"), S.__doc.getElementById("cmdline").value);
   S.openAdd(); S.setModalTab("amort");
-  S.__doc.getElementById("fa_total").value="300";
-  S.__doc.getElementById("fa_days").value="30";
-  S.__doc.getElementById("fa_cat").value="会员";
-  S.__doc.getElementById("fa_date").value="";
-  S.__doc.getElementById("fa_place").value="深圳市南山区";
+  S.__doc.getElementById("add_amort_total").value="300";
+  S.__doc.getElementById("add_amort_days").value="30";
+  S.__doc.getElementById("add_amort_cat").value="会员";
+  S.__doc.getElementById("add_amort_date").value="";
+  S.__doc.getElementById("add_amort_place").value="深圳市南山区";
   S.submitAmort();
   ok("GEO.78 分摊弹窗手填地点生效", S.state.records[1].place==="深圳市南山区", JSON.stringify(S.state.records[1].place));
   S.clearTerm(); S.runCommand("list");
   ok("GEO.79 列表行显示地名(Canvas 准星 + 文本)", /深圳市南山区/.test(S.lines().join("\n")) && /makeGeoIcon\(\)/.test(html), S.lines().join("|"));
   ok("GEO.80 导出报告用「地点:」文字降级带地名", /地点:深圳市南山区/.test(S.buildReportText(false)));
-  ok("GEO.81 地点弹窗样式已覆盖", /#geoWrap\{/.test(html) || /#geoWrap,/.test(html));
+  ok("GEO.81 地点弹窗纳入统一弹窗骨架(.mwrap/.mbox)", /<div id="geoWrap" class="mwrap">/.test(html) && /<div id="geoModal" class="mbox">/.test(html));
   S.state.settings.geoKey = "ABCDEFGHIJKLMN";
   S.clearTerm(); S.runCommand("config");
   const cfg = S.lines().join("\n");
@@ -372,11 +372,11 @@ function geoApp(opts={}){
   const d = S.__doc;
   const fillAdd = (note, place)=>{
     S.openAdd();
-    d.getElementById("f_amt").value="50";
-    d.getElementById("f_cat").value="餐饮";
-    d.getElementById("f_date").value="2027-08-30";
-    d.getElementById("f_note").value=note;
-    d.getElementById("f_place").value=place;
+    d.getElementById("add_amt").value="50";
+    d.getElementById("add_cat").value="餐饮";
+    d.getElementById("add_date").value="2027-08-30";
+    d.getElementById("add_note").value=note;
+    d.getElementById("add_place").value=place;
   };
   fillAdd("#请客", "北京市");
   S.submitModal();
@@ -394,8 +394,8 @@ function geoApp(opts={}){
      JSON.stringify([r1.place,r1.note,r1.date]));
 
   S.openEdit(S.state.records[0]);
-  d.getElementById("f_note").value="#请客";
-  d.getElementById("f_place").value="";
+  d.getElementById("add_note").value="#请客";
+  d.getElementById("add_place").value="";
   S.submitModal();
   const e0 = S.state.records[0] || {};
   ok("GEO.86 编辑态清空地点 + # 备注: 清除生效且备注保留",
@@ -413,12 +413,12 @@ function geoApp(opts={}){
      r3.date==="2027-08-18" && r3.note==="@打车", JSON.stringify([r3.date,r3.note]));
 
   S.openAdd(); S.setModalTab("amort");
-  d.getElementById("fa_total").value="300";
-  d.getElementById("fa_days").value="30";
-  d.getElementById("fa_cat").value="会员";
-  d.getElementById("fa_date").value="";
-  d.getElementById("fa_note").value="#团购";
-  d.getElementById("fa_place").value="深圳市南山区";
+  d.getElementById("add_amort_total").value="300";
+  d.getElementById("add_amort_days").value="30";
+  d.getElementById("add_amort_cat").value="会员";
+  d.getElementById("add_amort_date").value="";
+  d.getElementById("add_amort_note").value="#团购";
+  d.getElementById("add_amort_place").value="深圳市南山区";
   S.submitAmort();
   const ar = S.state.records[S.state.records.length-1] || {};
   ok("GEO.88 分摊弹窗的 # 备注与 #地点 同链路生效",

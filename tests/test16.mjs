@@ -286,6 +286,117 @@ function backupWith(records, extra){
   ok("M5.6 新弹窗进 MODAL_IDS", S.MODAL_IDS.includes("pasteWrap") && S.MODAL_IDS.includes("confirmWrap"));
 }
 
+/* ===================== ⑨ M4 弹窗骨架与控件 ID 规范 ===================== */
+{
+  /* 骨架: 9 个弹窗全部走 .mwrap/.mbox 两个类 —— 新增弹窗不必再往选择器列表里补 ID。
+     护栏针对的缺陷: 新弹窗漏进 ID 列表 → 宽度/边框/输入框底色/按钮颜色全丢(黑字看不见)。 */
+  const WRAPS = ["addWrap","budgetWrap","investWrap","periodWrap","geoWrap","catWrap","dateWrap","pasteWrap","confirmWrap"];
+  const BOXES = ["addModal","budgetModal","investModal","periodModal","geoModal","catModal","dateModal","pasteModal","confirmModal"];
+  const missW = WRAPS.filter(id => !new RegExp('<div id="'+id+'" class="mwrap">').test(html));
+  const missB = BOXES.filter(id => !new RegExp('<div id="'+id+'" class="mbox">').test(html));
+  eq("M4.1 全部弹窗遮罩挂 .mwrap", missW, []);
+  eq("M4.2 全部弹窗面板挂 .mbox", missB, []);
+
+  /* 骨架样式只在类上定义一次: 不能再出现按 9 个 ID 逐条列的选择器 */
+  ok("M4.3 骨架选择器收在 .mwrap/.mbox", /\.mwrap\{position:fixed/.test(html) && /\.mbox\{/.test(html)
+     && !/#(addWrap|budgetWrap|geoWrap|pasteWrap)[,{]/.test(html), "");
+
+  /* 控件 ID: #<名字>Modal + #<名字>_<字段> / #<名字>_ok / #<名字>_cancel —— 旧的 5 套前缀一律不许回来 */
+  const legacy = ['id="f_','id="fa_','id="fr_','id="btnSubmit"','id="btnCancel"','id="mTitle"','id="mTabs"','id="mp_add"'];
+  eq("M4.4 旧控件前缀清零", legacy.filter(x=>html.includes(x)), []);
+  const CONFIRM = { addWrap:"add_ok", budgetWrap:"b_current", investWrap:"i_save", periodWrap:"p_save",
+                    geoWrap:"g_save", catWrap:"c_save", dateWrap:"d_ok", pasteWrap:"paste_ok", confirmWrap:"confirm_ok" };
+  const CANCEL  = { addWrap:"add_cancel", budgetWrap:"b_cancel", investWrap:"i_cancel", periodWrap:"p_cancel",
+                    geoWrap:"g_cancel", catWrap:"c_cancel", dateWrap:"d_cancel", pasteWrap:"paste_cancel", confirmWrap:"confirm_cancel" };
+  eq("M4.5 每个弹窗都有 #<名字>_ok / _save 主按钮",
+     Object.values(CONFIRM).filter(id => !html.includes('id="'+id+'"')), []);
+  eq("M4.6 每个弹窗都有 #<名字>_cancel 取消按钮",
+     Object.values(CANCEL).filter(id => !html.includes('id="'+id+'"')), []);
+
+  /* 按钮颜色只有语义类: 每个 .mbtns 里的按钮必须挂 primary/danger/accent/ghost 之一 */
+  const groups = [...html.matchAll(/<div class="mbtns">([\s\S]*?)<\/div>/g)].map(m=>m[1]);
+  const naked = [];
+  for(const g of groups){
+    for(const b of g.matchAll(/<button [^>]*>/g)){
+      if(!/class="(primary|danger|accent|ghost)"/.test(b[0])) naked.push(b[0]);
+    }
+  }
+  eq("M4.7 每个弹窗按钮都挂语义颜色类", naked, []);
+  ok("M4.8 按钮颜色不再按 ID 逐条定义", /\.mbtns button\.primary\{/.test(html) && /\.mbtns button\.ghost\{/.test(html)
+     && !/#(add_ok|b_current|d_ok|b_daily_save|g_save|p_save|i_save)[,{: ]/.test(html), "");
+}
+
+/* ===================== ⑩ M6 错误策略三档 ===================== */
+{
+  /* 统一留痕入口: 不许再出现 try{console.warn(...)}catch(_e){} 这种"给留痕再套一层"
+     (jsCode 已去掉注释, 策略说明文字里的示例不会误伤) */
+  ok("M6.1 留痕走 errWarn 单一入口", /function errWarn\(tag, e\)\{/.test(html));
+  ok("M6.2 不再出现嵌套 catch(_e) 吞掉留痕本身", !/catch\s*\(\s*_e\s*\)/.test(jsCode));
+  ok("M6.3 源码里没有留空的 catch 块", !/catch\s*\([^)]*\)\s*\{\s*\}/.test(html));
+
+  /* 每个 catch 都必须在原地标一档: E1 用户可见 / E2 可降级 / E3 预期失败(标注可写在同一行或下一行)。
+     扫描时跳过注释块(策略说明本身就在讲这三档)。 */
+  const srcLines = html.split("\n");
+  const bad = [];
+  let inBlock = false;
+  srcLines.forEach((l, i)=>{
+    if(!inBlock && l.includes("/*")) inBlock = true;
+    const opened = inBlock;
+    if(inBlock && l.includes("*/")) inBlock = false;
+    if(!/catch\s*\(/.test(l)) return;
+    if(/E[123]/.test(l) || /E[123]/.test(srcLines[i+1] || "")) return;
+    if(opened && !l.includes("*/")) return;               // 整行都在注释里
+    bad.push((i+1) + ": " + l.trim().slice(0, 70));
+  });
+  eq("M6.4 每个 catch 都标了档位(E1/E2/E3)", bad, []);
+
+  /* E2(可降级)必须真的留痕: 标了 E2 的那一行里就要有 errWarn 调用 */
+  const e2Lines = srcLines.filter(l=>/\/\* E2/.test(l));
+  eq("M6.5 E2 站点全部走 errWarn 留痕", e2Lines.filter(l=>!/errWarn\(/.test(l)), []);
+
+  /* 行为: errWarn 不抛、格式固定 [tag] message(控制台桩把 warn 收进 __logs) */
+  const S = mk();
+  let threw = false;
+  try{ S.errWarn("probe", null); S.errWarn("probe", {message:"坏了"}); }catch(e){ threw = true; }
+  ok("M6.6 errWarn 任何输入都不抛", !threw, "");
+  ok("M6.7 errWarn 输出 [tag] message", S.__logs.some(x=>x === "WARN [probe] 坏了") && S.__logs.some(x=>x === "WARN [probe] null"), S.__logs.join("|"));
+}
+
+/* ===================== ⑪ M8 多步变更事务化 ===================== */
+{
+  const S = mk();
+  S.restoreFromText(backupWith([rec(1,"2027-08-10","餐饮",100,"甲"), rec(2,"2027-08-11","交通",50,"乙")]));
+  const idsBefore = S.state.records.map(r=>r.id);
+  const walletsBefore = JSON.stringify(S.state.wallets);
+  const rawBefore = S.__storage.getItem("budget_term_v1");
+  const undoBefore = S.undoDepth;
+
+  /* 直接验事务语义: fn 抛错 → 数据整份回滚、异常照旧抛出、不压撤销步、不置待提交 */
+  let msg = "";
+  try{
+    S.mutate(()=>{ S.state.records.push(rec(99,"2027-08-12","购物",9,"半截")); throw new Error("事务失败"); });
+  }catch(e){ msg = e.message; }
+  eq("M8.1 mutate 抛错时异常原样抛出", msg, "事务失败");
+  eq("M8.2 抛错后记录整份回滚", S.state.records.map(r=>r.id), idsBefore);
+  eq("M8.3 回滚不压撤销步", S.undoDepth, undoBefore);
+  eq("M8.4 回滚不落盘", S.__storage.getItem("budget_term_v1"), rawBefore);
+
+  /* 真实多步入口: 让"导入备份"在写 wallets 时炸掉 —— 设置/记录已改一半, 必须整体回滚 */
+  S.state = new Proxy(S.state, {set(t,k,v){ if(k==="wallets") throw new Error("写钱包失败"); t[k]=v; return true; }});
+  let failed = false;
+  try{ S.restoreFromText(backupWith([rec(7,"2027-08-12","购物",777,"新账本")])); }
+  catch(e){ failed = true; }
+  ok("M8.5 导入中途失败会被抛出", failed, "");
+  eq("M8.6 导入中途失败不留半更新(记录)", S.state.records.map(r=>r.id), idsBefore);
+  eq("M8.7 导入中途失败不留半更新(钱包/设置)", JSON.stringify(S.state.wallets), walletsBefore);
+  ok("M8.8 回滚后 state 是可用对象", typeof S.state.settings === "object" && Array.isArray(S.state.records), "");
+
+  /* 成功路径不受影响: 仍然只压一步撤销 */
+  const d0 = S.undoDepth;
+  S.mutate(()=>{ S.state.records.push(rec(50,"2027-08-12","餐饮",10,"正常")); });
+  eq("M8.9 事务成功仍压一步撤销", S.undoDepth, d0 + 1);
+}
+
 console.log("PASS " + pass + " / FAIL " + fails.length);
 for(const f of fails) console.log("  ✗ " + f);
 process.exit(fails.length? 1 : 0);

@@ -259,7 +259,7 @@ const barText = (S) => String(($(S,"statusbar")||{}).textContent || "");
 /* ================= G. 版本 / 文档 / 规范 ================= */
 {
   const S = mk();
-  eq("G1 APP_VERSION = v0.2.0", S.APP_VERSION, "v0.2.0");
+  eq("G1 APP_VERSION = v0.2.1", S.APP_VERSION, "v0.2.1");
   ok("G2 README 有 v0.2.0 更新记录", has(readme, "### v0.2.0"));
   ok("G3 help 能查到 budget off", has(run(S,"help"), "budget off"));
   ok("G4 index.html 注释里不写版本号", !/\/\*[\s\S]{0,200}?v0\.1\.4/.test(html));

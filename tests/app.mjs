@@ -127,6 +127,8 @@ export function loadApp(opts = {}){
     printSummaryReport, printChartTable, doList, doAdd, doAmort, doForecast, doAssets,
     doSetCategory, printCategoryBudget, doPay, doPayFull, renderRecordRow, doUpdate,
     doInvestFull, undo, redo, applyState,
+    /* M6/M8: 错误策略统一留痕入口 + 事务化 mutate(抛错回滚) */
+    mutate, snapshotState, errWarn,
     consumeShare, investShare, rateSplit, consumePct, invPct, mmPct, idxPct,
     ratioDot, todaySnapshot, normalizeSettings, normalizeRecords, repairDate, barLevel, alertWord,
     COLOR, CAT_PALETTE, CUSTOM_CAT_PALETTE, catColor, customCatColor, knownCategories, LEVEL_COLOR,

@@ -174,27 +174,27 @@ const TODAY = "2027-08-30";
   const S = mk();
   const d = (id)=>S.__doc.getElementById(id);
   ok("R8.1 选项卡里有「经常性支出」", /data-mtab="recur"[^>]*>经常性支出/.test(html), "");
-  ok("R8.2 面板存在", /id="mp_recur"/.test(html), "");
+  ok("R8.2 面板存在", /id="add_panel_recur"/.test(html), "");
   S.openAdd();
   S.setModalTab("recur");
   eq("R8.3 切到经常性支出", S.modalTab, "recur");
-  ok("R8.4 只显示本面板", !d("mp_recur").classList.contains("hide")
-     && d("mp_add").classList.contains("hide") && d("mp_amort").classList.contains("hide"), "");
-  ok("R8.5 标题随选项卡变化", /经常性支出/.test(d("mTitle").textContent), d("mTitle").textContent);
+  ok("R8.4 只显示本面板", !d("add_panel_recur").classList.contains("hide")
+     && d("add_panel_add").classList.contains("hide") && d("add_panel_amort").classList.contains("hide"), "");
+  ok("R8.5 标题随选项卡变化", /经常性支出/.test(d("add_title").textContent), d("add_title").textContent);
 
   /* 预览与提交共用 recurPlan: 预览里的笔数/总价 == 提交后的结果 */
-  d("fr_amt").value = "100"; d("fr_cat").value = "房租";
-  d("fr_date").value = "2027-09-01"; d("fr_dur").value = "12";
-  d("fr_dur_unit").value = "month"; d("fr_freq").value = "month"; d("fr_split").checked = false;
+  d("add_recur_amt").value = "100"; d("add_recur_cat").value = "房租";
+  d("add_recur_date").value = "2027-09-01"; d("add_recur_dur").value = "12";
+  d("add_recur_dur_unit").value = "month"; d("add_recur_freq").value = "month"; d("add_recur_split").checked = false;
   S.updateRecurHint();
-  const hint = d("fr_hint").textContent;
+  const hint = d("add_recur_hint").textContent;
   ok("R8.6 预览写清笔数与总价", /12 笔/.test(hint) && /¥1200\.00/.test(hint), hint);
   ok("R8.7 预览写清期间", /2027-09-01 ~ 2028-08-31/.test(hint), hint);
 
-  d("fr_split").checked = true; S.updateRecurHint();
-  ok("R8.8 勾选分摊后预览改成每天金额", /每天 ¥3\.28/.test(d("fr_hint").textContent), d("fr_hint").textContent);
+  d("add_recur_split").checked = true; S.updateRecurHint();
+  ok("R8.8 勾选分摊后预览改成每天金额", /每天 ¥3\.28/.test(d("add_recur_hint").textContent), d("add_recur_hint").textContent);
 
-  d("fr_split").checked = false;
+  d("add_recur_split").checked = false;
   S.submitRecur();
   eq("R8.9 弹窗提交 = 生成 12 笔", S.state.records.length, 12);
   eq("R8.10 弹窗提交只压一步撤销", S.undoDepth, 1);
@@ -214,13 +214,13 @@ const TODAY = "2027-08-30";
   const S = mk();
   const d = (id)=>S.__doc.getElementById(id);
   S.openAdd(); S.setModalTab("recur");
-  d("fr_amt").value = "100"; d("fr_cat").value = "房租";
-  d("fr_date").value = "2027-09-01"; d("fr_dur").value = "0";
+  d("add_recur_amt").value = "100"; d("add_recur_cat").value = "房租";
+  d("add_recur_date").value = "2027-09-01"; d("add_recur_dur").value = "0";
   S.updateRecurHint();
-  ok("R9.1 持续 0 给黄色提示", /bad/.test(d("fr_hint").className) && /≥1/.test(d("fr_hint").textContent), d("fr_hint").textContent);
+  ok("R9.1 持续 0 给黄色提示", /bad/.test(d("add_recur_hint").className) && /≥1/.test(d("add_recur_hint").textContent), d("add_recur_hint").textContent);
   S.submitRecur();
   eq("R9.2 提交被拦下(零记录)", S.state.records.length, 0);
-  ok("R9.3 弹窗没关", S.__doc.getElementById("modalWrap").classList.contains("open"), "");
+  ok("R9.3 弹窗没关", S.__doc.getElementById("addWrap").classList.contains("open"), "");
 }
 
 /* ---------- 10. README 同步 ---------- */

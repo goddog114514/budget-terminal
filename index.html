@@ -338,28 +338,33 @@
   }
   #ghost.show{opacity:1;}
 
-  /* ---- modal forms (auxiliary) ---- */
-  #modalWrap,#budgetWrap,#investWrap,#dateWrap,#geoWrap,#catWrap,#periodWrap,#pasteWrap,#confirmWrap{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:20;}
-  #modalWrap.open,#budgetWrap.open,#investWrap.open,#dateWrap.open,#geoWrap.open,#catWrap.open,#periodWrap.open,#pasteWrap.open,#confirmWrap.open{display:flex;}
-  #modal,#budgetModal,#investModal,#dateModal,#geoModal,#catModal,#periodModal,#pasteModal,#confirmModal{
+  /* ---- modal forms (auxiliary) ----
+     所有弹窗共用一套骨架: .mwrap(遮罩) + .mbox(面板)。以前是 9 个 ID 逐个列选择器,
+     新增一个弹窗必然漏掉某条规则(宽度/边框/输入框样式/颜色) —— 历史上"弹窗按钮黑字看不见"就是在这个结构上发生的。
+     控件 ID 一律 #<名字>Modal + #<名字>_<字段> / #<名字>_ok / #<名字>_cancel。 */
+  .mwrap{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:20;}
+  .mwrap.open{display:flex;}
+  .mbox{
     width:min(560px,94vw);max-height:90vh;overflow:auto;
     background:var(--panel-2);border:1px solid var(--green);border-radius:6px;padding:18px 20px;
     box-shadow:0 0 30px color-mix(in srgb, var(--green) 15%, transparent);
   }
-  #modal h3,#budgetModal h3,#investModal h3,#dateModal h3,#geoModal h3,#catModal h3,#periodModal h3,#pasteModal h3,#confirmModal h3{color:var(--cyan);font-size:15px;letter-spacing:1px;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:8px;}
-  #modal label,#budgetModal label,#investModal label,#dateModal label,#geoModal label,#catModal label,#periodModal label,#pasteModal label,#confirmModal label{display:block;color:var(--gray);font-size:12px;margin:10px 0 4px;}
-  #modal input,#modal select,#budgetModal input,#investModal input,#dateModal input,#geoModal input,#catModal input,#periodModal input,#pasteModal input,#confirmModal input{
+  .mbox h3{color:var(--cyan);font-size:15px;letter-spacing:1px;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:8px;}
+  .mbox label{display:block;color:var(--gray);font-size:12px;margin:10px 0 4px;}
+  .mbox input,.mbox select,.mbox textarea{
     width:100%;background:var(--field);border:1px solid var(--border);color:var(--white);
     font-family:inherit;font-size:14px;padding:6px 8px;border-radius:3px;outline:none;
+    color-scheme:dark;   /* 输入框的日历/微调图标在暗色底上也要提亮 */
   }
-  #modal input:focus,#modal select:focus,#budgetModal input:focus,#investModal input:focus,#dateModal input:focus,#geoModal input:focus,#catModal input:focus,#periodModal input:focus,#pasteModal textarea:focus{border-color:var(--green);}
+  .mbox input:focus,.mbox select:focus,.mbox textarea:focus{border-color:var(--green);}
+  .mbox select{cursor:pointer;}
+  .mbox .hint{color:var(--gray);font-size:12px;margin-top:10px;line-height:1.6;}
   /* 批量粘贴: 等宽 + 可纵向拉伸; 预览区保留换行 */
   #pasteModal{width:min(640px,94vw);}
   #pasteModal textarea{
-    width:100%;min-height:150px;resize:vertical;background:var(--field);border:1px solid var(--border);
-    color:var(--white);font-family:inherit;font-size:13px;line-height:1.55;padding:8px 10px;border-radius:3px;outline:none;
+    min-height:150px;resize:vertical;font-size:13px;line-height:1.55;padding:8px 10px;
   }
-  #pasteModal .hint{color:var(--gray);font-size:12px;margin-top:10px;line-height:1.7;white-space:pre-wrap;}
+  #pasteModal .hint{margin-top:10px;line-height:1.7;white-space:pre-wrap;}
   /* 确认弹窗: 差异预览逐行等宽显示, 超长可滚动 */
   #confirmModal{width:min(600px,94vw);}
   #confirm_body{max-height:48vh;overflow:auto;border-top:1px solid var(--border);padding-top:10px;}
@@ -376,62 +381,43 @@
   /* 配置周期: 起止日只读时(按月模式)仍要看清数字, 用低透明度提示不可编辑 */
   #periodModal input:disabled{opacity:.55;}
   #periodModal .pmeta{color:var(--cyan);font-size:12px;margin-top:12px;line-height:1.6;word-break:break-word;}
-  #periodModal .hint{color:var(--gray);font-size:12px;margin-top:8px;line-height:1.6;white-space:pre-wrap;}
+  #periodModal .hint{margin-top:8px;white-space:pre-wrap;}
   #periodModal .hint.bad{color:var(--yellow);}
   #periodModal label .fmt{color:var(--faint);font-size:11px;margin-left:6px;letter-spacing:.5px;}
   #geoModal hr{border:none;border-top:1px solid var(--border);margin:18px 0 4px;}
-  #geoModal .hint{color:var(--gray);font-size:12px;margin-top:10px;line-height:1.6;white-space:pre-wrap;}
+  #geoModal .hint{white-space:pre-wrap;}
   .mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap;}
-  /* 兜底: 弹窗按钮默认用主题绿字, 避免落到浏览器默认的黑色 ButtonText(在近黑底上完全看不清) */
+  /* 按钮颜色只有四个语义类(以前是十来个 ID 组各写一遍, 新增弹窗必漏色):
+       .primary 主操作(绿) · .danger 取消/危险(红) · .accent 次操作(青) · .ghost 清除/关闭(灰)
+     兜底再给 .mbtns button 绿字, 保证任何新按钮至少有可见颜色(不会落到浏览器默认黑字)。 */
   .mbtns button{font-family:inherit;padding:6px 16px;cursor:pointer;border-radius:3px;border:1px solid var(--border);background:transparent;color:var(--green);}
-  #btnSubmit,#b_current{color:var(--green);border-color:var(--green);}
-  #btnCancel,#b_cancel{color:var(--red);border-color:var(--red);}
-  #b_default{color:var(--cyan);border-color:var(--cyan);}
-  #i_save{color:var(--green);border-color:var(--green);}
-  #i_save:hover{background:color-mix(in srgb, var(--green) 10%, transparent);}
-  #i_cancel{color:var(--red);border-color:var(--red);}
-  #i_cancel:hover{background:color-mix(in srgb, var(--red) 10%, transparent);}
-  /* 配置周期弹窗按钮 */
-  #p_save{color:var(--green);border-color:var(--green);}
-  #p_save:hover{background:color-mix(in srgb, var(--green) 10%, transparent);}
-  #p_cancel{color:var(--red);border-color:var(--red);}
-  #p_cancel:hover{background:color-mix(in srgb, var(--red) 10%, transparent);}
-  #btnSubmit:hover,#b_current:hover{background:color-mix(in srgb, var(--green) 10%, transparent);}
-  #btnCancel:hover,#b_cancel:hover{background:color-mix(in srgb, var(--red) 10%, transparent);}
-  #b_default:hover{background:color-mix(in srgb, var(--cyan) 10%, transparent);}
-  /* 每日可用余额 / 按日期查看 两个新弹窗的按钮 */
-  #b_daily_save,#d_ok{color:var(--green);border-color:var(--green);}
-  #b_daily_save:hover,#d_ok:hover{background:color-mix(in srgb, var(--green) 10%, transparent);}
-  #b_daily_off{color:var(--gray);border-color:var(--gray);}
-  #b_daily_off:hover{background:color-mix(in srgb, var(--gray) 18%, transparent);}
-  /* 不设预算(仅记账): 与"清除"同一视觉层级, 不抢主按钮的注意力 */
-  #b_off{color:var(--gray);border-color:var(--gray);}
-  #b_off:hover{background:color-mix(in srgb, var(--gray) 18%, transparent);}
-  #d_cancel{color:var(--red);border-color:var(--red);}
-  #d_cancel:hover{background:color-mix(in srgb, var(--red) 10%, transparent);}
-  /* 输入框的日历/微调图标在暗色下也需要提亮 */
-  #modal input,#budgetModal input,#investModal input,#dateModal input,#geoModal input,#catModal input,#periodModal input{color-scheme:dark;}
-  #budgetModal .hint,#investModal .hint{color:var(--gray);font-size:12px;margin-top:12px;line-height:1.6;}
-  #g_save,#g_place_save{color:var(--green);border-color:var(--green);}
-  #g_cancel{color:var(--red);border-color:var(--red);}
+  .mbtns button.primary{color:var(--green);border-color:var(--green);}
+  .mbtns button.primary:hover{background:color-mix(in srgb, var(--green) 10%, transparent);}
+  .mbtns button.danger{color:var(--red);border-color:var(--red);}
+  .mbtns button.danger:hover{background:color-mix(in srgb, var(--red) 10%, transparent);}
+  .mbtns button.accent{color:var(--cyan);border-color:var(--cyan);}
+  .mbtns button.accent:hover{background:color-mix(in srgb, var(--cyan) 10%, transparent);}
+  .mbtns button.ghost{color:var(--gray);border-color:var(--gray);}
+  .mbtns button.ghost:hover{background:color-mix(in srgb, var(--gray) 18%, transparent);}
+  #budgetModal .hint,#investModal .hint{margin-top:12px;}
 
   /* ---- 「记一笔」的双选项卡: 单笔消费 / 分摊成本 ---- */
-  #modal .mtabs{display:flex;gap:8px;margin:0 0 4px;flex-wrap:wrap;}
-  #modal .mtabs .mtab{
+  #addModal .mtabs{display:flex;gap:8px;margin:0 0 4px;flex-wrap:wrap;}
+  #addModal .mtabs .mtab{
     font-family:inherit;font-size:13px;padding:5px 14px;cursor:pointer;border-radius:3px;
     border:1px solid var(--border);background:transparent;color:var(--gray);
   }
-  #modal .mtabs .mtab:hover{border-color:var(--green);color:var(--green);}
-  #modal .mtabs .mtab.on{color:var(--green);border-color:var(--green);background:color-mix(in srgb, var(--green) 10%, transparent);}
-  #modal .mhint{color:var(--gray);font-size:12px;margin-top:10px;line-height:1.6;word-break:break-word;white-space:pre-wrap;}
-  #modal .mhint.bad{color:var(--yellow);}
-  #modal .mpanel.hide{display:none;}
+  #addModal .mtabs .mtab:hover{border-color:var(--green);color:var(--green);}
+  #addModal .mtabs .mtab.on{color:var(--green);border-color:var(--green);background:color-mix(in srgb, var(--green) 10%, transparent);}
+  #addModal .mhint{color:var(--gray);font-size:12px;margin-top:10px;line-height:1.6;word-break:break-word;white-space:pre-wrap;}
+  #addModal .mhint.bad{color:var(--yellow);}
+  #addModal .mpanel.hide{display:none;}
   /* 经常性支出: 「持续时间 + 单位」同一行; 「自动分摊」勾选行不要竖排大间距 */
-  #modal .frow{display:flex;gap:8px;align-items:stretch;}
-  #modal .frow > input{flex:1 1 120px;min-width:0;}
-  #modal .frow > select{flex:0 0 96px;width:96px;}
-  #modal label.chk{display:flex;align-items:center;gap:8px;color:var(--white);font-size:13px;margin-top:12px;line-height:1.5;}
-  #modal label.chk input{width:auto;flex:0 0 auto;margin:0;}
+  #addModal .frow{display:flex;gap:8px;align-items:stretch;}
+  #addModal .frow > input{flex:1 1 120px;min-width:0;}
+  #addModal .frow > select{flex:0 0 96px;width:96px;}
+  #addModal label.chk{display:flex;align-items:center;gap:8px;color:var(--white);font-size:13px;margin-top:12px;line-height:1.5;}
+  #addModal label.chk input{width:auto;flex:0 0 auto;margin:0;}
 
   /* ---- 「手动输日期」弹窗: 日期/月份统一为 ISO 文本 + 原生选择器辅助按钮 ---- */
   #dateModal label .fmt{color:var(--faint);font-size:11px;margin-left:6px;letter-spacing:.5px;}
@@ -553,7 +539,7 @@
   .pecho-h span{color:var(--gray);margin-left:8px;letter-spacing:0;}
   .pecho-b .l{white-space:pre-wrap;word-break:break-word;}
   .pecho-b{max-height:300px;overflow-y:auto;}
-  #modal select{cursor:pointer;}
+  #addModal select{cursor:pointer;}
 </style>
 <!-- 终端配色主题: 只覆盖颜色令牌(背景 / 面板层次 / 语义色), 不改字体、字号、布局与任何结构 ——
      终端的样子和操作方式完全不变, 只是换一套配色去模拟不同系统/软件的终端。
@@ -705,55 +691,55 @@
   </div>
 </main>
 
-<div id="modalWrap">
-  <div id="modal">
-    <h3 id="mTitle">记一笔消费</h3>
-    <div class="mtabs" id="mTabs" role="tablist">
+<div id="addWrap" class="mwrap">
+  <div id="addModal" class="mbox">
+    <h3 id="add_title">记一笔消费</h3>
+    <div class="mtabs" id="add_tabs" role="tablist">
       <button type="button" class="mtab on" data-mtab="add">单笔消费</button>
       <button type="button" class="mtab" data-mtab="amort">分摊成本</button>
       <button type="button" class="mtab" data-mtab="recur">经常性支出</button>
     </div>
     <!-- 单笔消费: 原来的 add 表单(id 不变, Tab 顺序与既有用法保持) -->
-    <div class="mpanel" id="mp_add">
-      <label>金额 (元)</label><input id="f_amt" type="number" step="0.01" min="0.01" placeholder="如 50">
+    <div class="mpanel" id="add_panel_add">
+      <label>金额 (元)</label><input id="add_amt" type="number" step="0.01" min="0.01" placeholder="如 50">
       <label>类别</label>
-      <input id="f_cat" list="catlist" placeholder="如 餐饮 / 交通 / 购物 ..."><datalist id="catlist"></datalist>
-      <label>日期</label><input id="f_date" type="date">
-      <label>备注</label><input id="f_note" placeholder="可选，如 午餐">
+      <input id="add_cat" list="catlist" placeholder="如 餐饮 / 交通 / 购物 ..."><datalist id="catlist"></datalist>
+      <label>日期</label><input id="add_date" type="date">
+      <label>备注</label><input id="add_note" placeholder="可选，如 午餐">
       <label>地点 (选填) — 自动模式会填行政区名；手填可覆盖，留空则不记</label>
-      <input id="f_place" placeholder="如 广东省深圳市南山区">
+      <input id="add_place" placeholder="如 广东省深圳市南山区">
       <label>支付钱包 — 这笔从哪个钱包出钱(默认钱包不用改; 余额在「钱包」页维护)</label>
-      <select id="f_wallet" aria-label="支付钱包"></select>
-      <div class="mhint" id="f_hint"></div>
+      <select id="add_wallet" aria-label="支付钱包"></select>
+      <div class="mhint" id="add_hint"></div>
     </div>
     <!-- 分摊成本: 总价 ÷ 分摊天数 → 每天; 投资只按总价记一次 -->
-    <div class="mpanel hide" id="mp_amort">
+    <div class="mpanel hide" id="add_panel_amort">
       <label>总价 (元) — 一次性付出的金额，将按天数摊到每天</label>
-      <input id="fa_total" type="number" step="0.01" min="0.01" placeholder="如 3000">
+      <input id="add_amort_total" type="number" step="0.01" min="0.01" placeholder="如 3000">
       <label>分摊天数 — 也可以写 12月 / 12m（按 30 天/月折算）</label>
-      <input id="fa_days" type="text" autocomplete="off" spellcheck="false" inputmode="numeric" placeholder="如 365  或  12月">
+      <input id="add_amort_days" type="text" autocomplete="off" spellcheck="false" inputmode="numeric" placeholder="如 365  或  12月">
       <label>类别</label>
-      <input id="fa_cat" list="catlist" placeholder="如 房租 / 会员 / 保险 ...">
-      <label>起始日期 — 精确到日（YYYY-MM-DD，留空 = 今天）</label><input id="fa_date" type="date">
-      <label>备注</label><input id="fa_note" placeholder="可选，如 年付房租">
+      <input id="add_amort_cat" list="catlist" placeholder="如 房租 / 会员 / 保险 ...">
+      <label>起始日期 — 精确到日（YYYY-MM-DD，留空 = 今天）</label><input id="add_amort_date" type="date">
+      <label>备注</label><input id="add_amort_note" placeholder="可选，如 年付房租">
       <label>地点 (选填) — 分摊成本不会自动定位，需要就手填</label>
-      <input id="fa_place" placeholder="如 广东省深圳市南山区">
+      <input id="add_amort_place" placeholder="如 广东省深圳市南山区">
       <label>支付钱包 — 总价一次从这个钱包出钱(不按天扣)</label>
-      <select id="fa_wallet" aria-label="支付钱包"></select>
-      <div class="mhint" id="fa_hint"></div>
+      <select id="add_amort_wallet" aria-label="支付钱包"></select>
+      <div class="mhint" id="add_amort_hint"></div>
     </div>
     <!-- 经常性支出: 每 <频率> 扣一次, 持续 <N>日/周/周期/月。
          默认生成 N 笔独立记录; 勾选「自动分摊」则只记 1 笔分摊成本(总价摊到整个持续期)。 -->
-    <div class="mpanel hide" id="mp_recur">
+    <div class="mpanel hide" id="add_panel_recur">
       <label>每次金额 (元) — 每次扣多少，如每月房租 100</label>
-      <input id="fr_amt" type="number" step="0.01" min="0.01" placeholder="如 100">
+      <input id="add_recur_amt" type="number" step="0.01" min="0.01" placeholder="如 100">
       <label>类别</label>
-      <input id="fr_cat" list="catlist" placeholder="如 房租 / 会员 / 订阅 ...">
-      <label>起始日期 — 第一次扣款的日期(精确到日)</label><input id="fr_date" type="date">
+      <input id="add_recur_cat" list="catlist" placeholder="如 房租 / 会员 / 订阅 ...">
+      <label>起始日期 — 第一次扣款的日期(精确到日)</label><input id="add_recur_date" type="date">
       <label>持续时间 — 这段支出持续多久</label>
       <div class="frow">
-        <input id="fr_dur" type="number" min="1" step="1" placeholder="如 12">
-        <select id="fr_dur_unit">
+        <input id="add_recur_dur" type="number" min="1" step="1" placeholder="如 12">
+        <select id="add_recur_dur_unit">
           <option value="month">月</option>
           <option value="week">周</option>
           <option value="day">日</option>
@@ -761,58 +747,58 @@
         </select>
       </div>
       <label>频率 — 多久扣一次</label>
-      <select id="fr_freq">
+      <select id="add_recur_freq">
         <option value="month">每月</option>
         <option value="week">每周</option>
         <option value="day">每日</option>
         <option value="period">每周期（按记账周期）</option>
       </select>
-      <label class="chk"><input id="fr_split" type="checkbox"> 自动分摊成本到每天（把「每次金额 × 次数」摊到整个持续期）</label>
-      <label>备注</label><input id="fr_note" placeholder="可选，如 房租 / 视频会员">
+      <label class="chk"><input id="add_recur_split" type="checkbox"> 自动分摊成本到每天（把「每次金额 × 次数」摊到整个持续期）</label>
+      <label>备注</label><input id="add_recur_note" placeholder="可选，如 房租 / 视频会员">
       <label>支付钱包 — 这批支出都从它出钱(默认钱包不用改)</label>
-      <select id="fr_wallet" aria-label="支付钱包"></select>
-      <div class="mhint" id="fr_hint"></div>
+      <select id="add_recur_wallet" aria-label="支付钱包"></select>
+      <div class="mhint" id="add_recur_hint"></div>
     </div>
     <div class="mbtns">
-      <button id="btnCancel">取消</button>
-      <button id="btnSubmit">确认</button>
+      <button id="add_cancel" class="danger">取消</button>
+      <button id="add_ok" class="primary">确认</button>
     </div>
   </div>
 </div>
 
-<div id="budgetWrap">
-  <div id="budgetModal">
+<div id="budgetWrap" class="mwrap">
+  <div id="budgetModal" class="mbox">
     <h3>配置预算</h3>
     <label>周期预算金额 (元)</label><input id="b_amt" type="number" step="0.01" min="0.01" placeholder="如 1200">
     <div class="hint" id="b_hint"></div>
     <div class="mbtns">
-      <button id="b_cancel" data-close="1">取消</button>
-      <button id="b_default">设为默认 (各期)</button>
-      <button id="b_current">应用于当期</button>
+      <button id="b_cancel" data-close="1" class="danger">取消</button>
+      <button id="b_default" class="accent">设为默认 (各期)</button>
+      <button id="b_current" class="primary">应用于当期</button>
     </div>
     <div class="mbtns">
-      <button id="b_off">不设预算 (仅记账)</button>
+      <button id="b_off" class="ghost">不设预算 (仅记账)</button>
     </div>
     <hr style="border:none;border-top:1px solid var(--border);margin:18px 0 4px;">
     <label>每日可用余额 (元) — 供右上角「今日预算」红黄绿提示</label>
     <input id="b_daily" type="number" step="0.01" min="0.01" placeholder="如 100；留空=不设置">
     <div class="hint" id="b_daily_hint"></div>
     <div class="mbtns">
-      <button id="b_daily_off">清除 (不设)</button>
-      <button id="b_daily_save">保存每日额度</button>
+      <button id="b_daily_off" class="ghost">清除 (不设)</button>
+      <button id="b_daily_save" class="primary">保存每日额度</button>
     </div>
   </div>
 </div>
 
-<div id="investWrap">
-  <div id="investModal">
+<div id="investWrap" class="mwrap">
+  <div id="investModal" class="mbox">
     <h3>配置投资比例</h3>
     <label>投资比例 (%) — 消费占比自动 = 100 − 投资比例</label>
     <input id="i_pct" type="number" step="0.1" min="0" max="50" placeholder="如 15">
     <div class="hint" id="i_hint"></div>
     <div class="mbtns">
-      <button id="i_cancel" data-close="1">取消</button>
-      <button id="i_save">保存</button>
+      <button id="i_cancel" data-close="1" class="danger">取消</button>
+      <button id="i_save" class="primary">保存</button>
     </div>
   </div>
 </div>
@@ -821,8 +807,8 @@
      · 只填起止日期 —— 周期天数(滚动长度)由日期自动算出并实时显示, 不单独填, 避免"天数与日期打架";
      · 按月模式把起止日交回 monthStart 规则(输入框只读), 保存回灌 `config set period natural`;
      · 自定义模式保存回灌**一条** `config set period <起> <止>`, 与命令行同一条通道、一步撤销。 -->
-<div id="periodWrap">
-  <div id="periodModal">
+<div id="periodWrap" class="mwrap">
+  <div id="periodModal" class="mbox">
     <h3>配置周期 — 本期从哪天到哪天</h3>
     <label>周期模式</label>
     <div class="seg">
@@ -836,14 +822,14 @@
     <div class="pmeta" id="p_meta"></div>
     <div class="hint" id="p_hint"></div>
     <div class="mbtns">
-      <button id="p_cancel" type="button" data-close="1">取消</button>
-      <button id="p_save" type="button">保存</button>
+      <button id="p_cancel" type="button" data-close="1" class="danger">取消</button>
+      <button id="p_save" type="button" class="primary">保存</button>
     </div>
   </div>
 </div>
 
-<div id="geoWrap">
-  <div id="geoModal">
+<div id="geoWrap" class="mwrap">
+  <div id="geoModal" class="mbox">
     <h3>地点设置</h3>
     <label>记账时的地点模式</label>
     <div class="seg">
@@ -855,15 +841,15 @@
     <label>腾讯地图 Key（本地双击运行时必填；代码不预置任何 key）</label>
     <input id="g_key" type="text" autocomplete="off" spellcheck="false" placeholder="请在腾讯位置服务开放平台申请自己的 key 并填入">
     <div class="hint" id="g_key_hint"></div>
-    <div class="mbtns"><button id="g_save">保存 Key</button></div>
+    <div class="mbtns"><button id="g_save" class="primary">保存 Key</button></div>
     <hr>
     <label>手动补填地点 — 记录 id（见 list）</label>
     <input id="g_id" type="text" inputmode="numeric" placeholder="如 3">
     <label>地点（填 - 可清除）</label>
     <input id="g_place" type="text" placeholder="如 广东省深圳市南山区">
     <div class="mbtns">
-      <button id="g_place_save">补填地点</button>
-      <button id="g_cancel" data-close="1">关闭</button>
+      <button id="g_place_save" class="primary">补填地点</button>
+      <button id="g_cancel" data-close="1" class="danger">关闭</button>
     </div>
   </div>
 </div>
@@ -873,22 +859,22 @@
      (= 总可用余额 − 已配置类别余额), 末尾显示该类别余额占总可用余额的实时占比。
      类别名后的勾选框(默认勾选) = 是否提示该类别超额; 取消后该类别完全静默(只影响警告)。
      保存时整张表回灌一条 `set category a 400 b 300 c 200 nowarn` 命令(单次撤销步, 与命令行同一通道)。 -->
-<div id="catWrap">
-  <div id="catModal">
+<div id="catWrap" class="mwrap">
+  <div id="catModal" class="mbox">
     <h3>配置类别余额 — 钱准备做什么</h3>
     <div class="cmeta" id="c_meta"></div>
     <div class="crows" id="c_rows"></div>
     <div class="hint" id="c_hint"></div>
     <div class="mbtns">
-      <button id="c_clear" type="button">全部清除</button>
-      <button id="c_cancel" type="button" data-close="1">取消</button>
-      <button id="c_save" type="button">保存</button>
+      <button id="c_clear" type="button" class="ghost">全部清除</button>
+      <button id="c_cancel" type="button" data-close="1" class="danger">取消</button>
+      <button id="c_save" type="button" class="primary">保存</button>
     </div>
   </div>
 </div>
 
-<div id="dateWrap">
-  <div id="dateModal">
+<div id="dateWrap" class="mwrap">
+  <div id="dateModal" class="mbox">
     <h3 id="d_title">按日期 / 月份查看消费</h3>
     <label>日期 <span class="fmt">统一格式 YYYY-MM-DD</span></label>
     <div class="drow">
@@ -906,38 +892,38 @@
     <div class="hint" id="d_hint"></div>
     <div class="dpreview" id="d_preview"></div>
     <div class="mbtns">
-      <button id="d_cancel">取消</button>
-      <button id="d_ok">查看</button>
+      <button id="d_cancel" class="danger">取消</button>
+      <button id="d_ok" class="primary">查看</button>
     </div>
   </div>
 </div>
 
-<!-- 批量粘贴导入(v0.2.0): CSV / TSV / 空格分隔, 每行一条。
+<!-- 批量粘贴导入: CSV / TSV / 空格分隔, 每行一条。
      先「预览」看识别结果与错误行, 再「导入」—— 整批一次 mutate = 一步撤销。
      解析/校验/落账全部走 parseImportText + makeRecord, 不写第二套记账逻辑。 -->
-<div id="pasteWrap">
-  <div id="pasteModal">
+<div id="pasteWrap" class="mwrap">
+  <div id="pasteModal" class="mbox">
     <h3>批量导入 — 粘贴 CSV / TSV</h3>
     <label>每行一条 · 列顺序不限 · 日期可省略（默认今天） · 金额必填 · 钱包按名字匹配</label>
     <textarea id="paste_text" rows="9" spellcheck="false" placeholder="2027-08-01,50,餐饮,午餐,微信&#10;2027-08-02	30	交通	地铁&#10;2027-08-03,120,购物,外套"></textarea>
     <div class="hint" id="paste_hint">支持 CSV / TSV / 空格分隔，每行一条；列顺序不限（日期、金额靠格式识别，钱包按名字匹配）。粘贴后先点「预览」。</div>
     <div class="mbtns">
-      <button id="paste_cancel" type="button" data-close="1">取消</button>
-      <button id="paste_check" type="button">预览</button>
-      <button id="paste_ok" type="button">导入</button>
+      <button id="paste_cancel" type="button" data-close="1" class="danger">取消</button>
+      <button id="paste_check" type="button" class="accent">预览</button>
+      <button id="paste_ok" type="button" class="primary">导入</button>
     </div>
   </div>
 </div>
 
-<!-- 通用确认弹窗(v0.2.0): 导入备份前的差异预览用。
+<!-- 通用确认弹窗: 导入备份前的差异预览用。
      只接收纯文本行(textContent), 不拼 HTML —— 备份里的备注/类别不会被当成标记执行。 -->
-<div id="confirmWrap">
-  <div id="confirmModal">
+<div id="confirmWrap" class="mwrap">
+  <div id="confirmModal" class="mbox">
     <h3 id="confirm_title">确认</h3>
     <div id="confirm_body"></div>
     <div class="mbtns">
-      <button id="confirm_cancel" type="button" data-close="1">取消</button>
-      <button id="confirm_ok" type="button">确认</button>
+      <button id="confirm_cancel" type="button" data-close="1" class="danger">取消</button>
+      <button id="confirm_ok" type="button" class="primary">确认</button>
     </div>
   </div>
 </div>
@@ -950,7 +936,7 @@
    ========================================================================== */
 
 const LS_KEY = "budget_term_v1";
-const APP_VERSION = "v0.2.0";          // 版本号(与 git tag 对应)
+const APP_VERSION = "v0.2.1";          // 版本号(与 git tag 对应)
 /* 备份**格式**版本 —— 与 APP_VERSION(应用版本)是两件事(M7):
      · serializeState() 写它; restoreFromText() 对"比本应用更新"的格式明确拒绝(不猜语义);
      · 旧备份(没有 version 字段)按 v1 处理, 仍然能导入。 */
@@ -1059,7 +1045,7 @@ const COLOR = (function(){
         if(v) def[k] = v;                      // 以 CSS 令牌为准
       }
     }
-  }catch(e){ /* 拿不到计算样式时用字面量默认值 */ }
+  }catch(e){ /* E3 预期失败: 无 getComputedStyle(测试桩/极旧浏览器) → 直接用字面量默认色 */ }
   return def;
 })();
 /* 类别配色: 前 6 个复用主题色, 后 2 个是仅用于类别的扩展色, 最后两个兜底 */
@@ -1107,7 +1093,7 @@ function reloadColorTokens(){
         if(v) COLOR[k] = v;
       }
     }
-  }catch(e){ /* 读不到计算样式时保留上一套值(不抛, 不打断命令) */ }
+  }catch(e){ /* E3 预期失败: 取不到令牌就保留上一套值 —— 换主题不因取色失败而中断 */ }
 }
 /* 派生的色板也要跟着换: CAT_PALETTE 前 6 位与 LEVEL_COLOR 全部来自令牌, PREDEFINED 由色板派生。
    三个都是"启动时快照"型常量, 换主题必须原地重建 —— 否则新输出还是旧配色。 */
@@ -1238,7 +1224,7 @@ function defaultSettings(){
 }
 function loadState(){
   let parsed = null;
-  try{ parsed = JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){ parsed = null; }
+  try{ parsed = JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){ parsed = null; /* E3 预期失败: 存储被禁用/内容损坏 → 当空账本启动(下面会重建默认 state) */ }
   if(!parsed || typeof parsed!=="object") parsed = {};
   state = { settings: normalizeSettings(parsed.settings), seq: 0, records: [], wallets: [], wops: [] };
   const norm = normalizeRecords(parsed.records);
@@ -1427,10 +1413,10 @@ function save(){
   let ok = true;
   try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
   catch(e){
-    // 隐私模式/禁用存储/某些 data: 打开方式下 setItem 会抛错; 不能让保存失败把整个应用打挂
+    /* E1 用户可见: 隐私模式/禁用存储/某些 data: 打开方式下 setItem 会抛错 —— 不能让保存失败把整个应用打挂,
+       但必须让用户知道。控制台每次留痕, 终端只在"正常 → 失败"翻转时提示一次(P2 B-18: 不再长期静默)。 */
     ok = false;
-    /* P2 B-18: 失败不再"只提示一次后长期静默" —— 控制台每次留痕, 终端在状态翻转时提示 */
-    try{ console.warn("[save] localStorage 写入失败: "+(e&&e.message||e)); }catch(_e){}
+    errWarn("save", e);
     const wasFailed = !!save.failed;
     save.failed = true;
     if(!wasFailed && typeof line==="function"){
@@ -1443,6 +1429,19 @@ function save(){
   }
   scheduleFileWrite();
   return ok;
+}
+
+/* ===================== 错误处理策略 (M6) =====================
+   全应用只有三档; 每个 catch 都必须按其中一档处理, 并在原地用 E1/E2/E3 标注清楚:
+     E1 用户可见  —— 影响本次操作的结果: 终端红/黄字提示(命令通道的异常还会被 runCommand 统一播 [ERR])
+     E2 可降级    —— 主流程继续、功能受损: 静默但必须留痕, 统一走 errWarn(tag, e) → console.warn
+     E3 预期失败  —— 环境/能力缺失、或数据本来就可能是坏的: 完全静默, 注释写明"为什么可以忽略"
+   禁止: 留空的 catch 块(用户点了没反应却无任何痕迹)、给留痕本身再套一层 try(套娃后再吞)、
+         把 E1 当成 E2 处理(该报的没报)。新增 catch 必须选一档并标注。
+   自证: test16 的 M6 组按注释档位逐个扫描 —— 少了标注或退回空 catch 都会变红。 */
+function errWarn(tag, e){
+  if(typeof console==="undefined" || !console.warn) return;
+  console.warn("["+tag+"] "+((e && e.message) ? e.message : e));
 }
 
 /* ======================= 撤销 / 重做 (undo / redo) ======================= */
@@ -1476,10 +1475,21 @@ function commit(){
   return ok;
 }
 function commitIfDirty(){ if(pendingCommit) commit(); }
-/* 包住一次可能修改数据的操作: 若数据确实变了, 把"改前"快照压入撤销栈, 并交给出口 commit */
+/* 包住一次可能修改数据的操作: 若数据确实变了, 把"改前"快照压入撤销栈, 并交给出口 commit。
+   事务语义: fn 抛错就把 state 整份回滚到改前快照, 再把异常原样抛给 runCommand 播报 ——
+   多步变更(导入备份 / 批量导入)中途失败不会留下"设置已换、记录还是旧的"半更新状态;
+   回滚不压撤销步、不改 redo 栈、不置 pendingCommit(没落盘就没有"半成功")。
+   注意: fn 内不得自己 commit()/save() —— 落盘只发生在出口, 否则回滚也撤不回已写下的文件。 */
 function mutate(fn){
   const before = snapshotState();
-  const r = fn();
+  const pendingBefore = pendingCommit;
+  let r;
+  try{ r = fn(); }
+  catch(e){ /* E1 用户可见: 回滚后异常原样上抛, 由 runCommand 播报; 这里不吞错 */
+    state = JSON.parse(before);      // 快照本身就是合法 state, 直接整份替换(不再走归一化)
+    pendingCommit = pendingBefore;
+    throw e;                         // 交给调用方播报(回滚不等于把错误吞掉)
+  }
   if(snapshotState() !== before){
     undoStack.push(before);
     if(undoStack.length > HISTORY_MAX) undoStack.shift();
@@ -1554,6 +1564,8 @@ function restoreFromText(text){
   assertBackupFormat(data);
   let dropped = 0;
   const before = snapshotState();     // P2 B-16: 用于判断这次导入是否真的产生了变化
+  /* 整段写入放在 mutate 事务里: settings / records / seq / 钱包四处要么全生效, 要么全回滚 ——
+     中途任何一步抛错都不会留下"设置已换、记录还是旧的"半更新账本(回滚后异常照旧抛给调用方)。 */
   mutate(()=>{
     // 备份里的设置整体生效(备份中缺失的项回落默认值, 不再残留上一份数据里的旧设置),
     // 记录走与 loadState 相同的归一化: 旧版布尔已投字段会转成金额, 脏记录被丢弃。
@@ -1581,7 +1593,7 @@ function restoreFromText(text){
     : "✓ 已从备份恢复 "+state.records.length+" 条记录、"+state.wallets.length+" 个钱包、预算与设置已更新 (可 undo 撤销)。", COLOR.green);
   if(dropped) fsLog("⚠ 其中 "+dropped+" 条记录 / 钱包 / 流水金额或日期无效, 已跳过(其余正常导入)。", COLOR.yellow);
 }
-/* ================= 导入前预览(v0.2.0) =================
+/* ================= 导入前预览 =================
    现象: 「导入 .json」直接整份覆盖 state.records, 选错文件就把当前账本换掉(只能事后 undo)。
    做法: 先解析 + 归一化出"导入后会变成什么样"的差异(新增/消失/同编号覆盖), 用确认弹窗列出来,
         用户点「确认覆盖」才真正写; 解析失败/格式过新则当场拒绝, 不进入确认。
@@ -1637,7 +1649,7 @@ function openRestorePreview(text){
     title: "导入备份 — 确认覆盖当前账本?",
     lines: restorePreviewLines(p),
     okText: "确认覆盖",
-    onOk: ()=>{ try{ restoreFromText(text); }catch(e){ line([{t:"导入失败: "+(e&&e.message||e), c:COLOR.red}]); } }
+    onOk: ()=>{ try{ restoreFromText(text); }catch(e){ /* E1 用户可见 */ line([{t:"导入失败: "+(e&&e.message||e), c:COLOR.red}]); } }
   });
 }
 
@@ -1673,7 +1685,7 @@ function confirmAccept(){
   if(fn) fn();
 }
 
-/* ================= 批量粘贴导入(v0.2.0) =================
+/* ================= 批量粘贴导入 =================
    支持 CSV / TSV / 空格分隔, 每行一条; 列顺序不限(日期/金额靠形状识别, 钱包按名字精确匹配),
    其余单元格按"第一个是类别、后面拼备注"处理。整批一次 mutate = 一步撤销。
    导入是数据加载类动作(与 restoreFromText 同类), 不走命令回灌 —— 因为多行文本无法安全塞进单行命令;
@@ -1829,7 +1841,7 @@ async function writeToFolder(){
   const dir = dirHandle || await window.showDirectoryPicker({mode:"readwrite"});
   dirHandle = dir;
   // 申请持久授权, 便于以后每次点开自动重连
-  try{ await dir.requestPermission({mode:"readwrite"}); }catch(e){}
+  try{ await dir.requestPermission({mode:"readwrite"}); }catch(e){ /* E3 预期失败: 拒绝持久授权 → 本次会话仍可写盘, 下次再申请 */ }
   const fh = await dir.getFileHandle("budget_term_backup.json", {create:true});
   const w = await fh.createWritable();
   await w.write(serializeState());
@@ -1845,7 +1857,7 @@ async function doAutosaveToggle(){
     fsLog("请在弹出框中选择一个文件夹存放备份(budget_term_backup.json)…",COLOR.cyan);
     await writeToFolder();
     fsLog("✓ 已存到所选文件夹。此后每次改动都会自动写盘；刷新页面点一次 [存到本地目录] 重新连接即可(或浏览器仍授权时会自动重连)。",COLOR.green);
-  }catch(e){
+  }catch(e){ /* E1 用户可见: 取消/失败按原因分别播报 */
     if(e && (e.name==="AbortError"||/abort/i.test(String(e.message)))){ fsLog("已取消选择文件夹。",COLOR.gray); }
     else { fsLog("存到本地目录失败: "+(e&&e.message||e),COLOR.red); }
   }
@@ -1858,10 +1870,10 @@ async function scheduleFileWrite(){
     do{ fileWriteDirty = false; await writeToFolder(); }while(fileWriteDirty);
   }
   catch(e){
-    /* P2 B-18: 自动写盘失败不再被吞 —— 留痕、回落 autosaveOn、UI 同步; localStorage 仍兜底 */
+    /* E1 用户可见: 自动写盘失败不再被吞 —— 留痕、回落 autosaveOn、UI 同步; localStorage 仍兜底 */
     autosaveOn = false;
     refreshAutosaveUI();
-    try{ console.warn("[autosave] 本地写盘失败, 自动写盘已暂停(localStorage 仍在保存): "+(e&&e.message||e)); }catch(_e){}
+    errWarn("autosave·本地写盘", e);
     fsLog("⚠ 自动写盘失败, 已暂停(localStorage 仍在保存): "+(e&&e.message||e), COLOR.yellow);
   }
   finally{ fileWritePending = false; }
@@ -1871,13 +1883,13 @@ function refreshAutosaveUI(){
   if(b) b.textContent = "存到本地目录: "+(autosaveOn?"开":"关");
   if(typeof renderInvestBar==="function") renderInvestBar();
 }
-function backupFolderName(){ try{ return dirHandle&&dirHandle.name?dirHandle.name:"本地文件夹"; }catch(e){ return "本地文件夹"; } }
+function backupFolderName(){ try{ return dirHandle&&dirHandle.name?dirHandle.name:"本地文件夹"; }catch(e){ /* E3 预期失败: 句柄是宿主对象, 个别环境读 name 会抛 */ return "本地文件夹"; } }
 /* --- IndexedDB: 记住所选目录句柄, 便于刷新后重连 --- */
 function idbOpen(){
   return new Promise((res,rej)=>{
     if(typeof indexedDB==="undefined") return rej(new Error("no indexedDB"));
     const rq = indexedDB.open("budget_term_fs",1);
-    rq.onupgradeneeded = ()=>{ try{ rq.result.createObjectStore("kv"); }catch(e){} };
+    rq.onupgradeneeded = ()=>{ try{ rq.result.createObjectStore("kv"); }catch(e){ /* E3 预期失败: 并发升级时 store 已存在 */ } };
     rq.onsuccess = ()=>res(rq.result);
     rq.onerror = ()=>rej(rq.error||new Error("idb open"));
   });
@@ -1885,7 +1897,7 @@ function idbOpen(){
 async function persistDirHandle(h){
   try{ const db=await idbOpen();
     return new Promise((res,rej)=>{ const tx=db.transaction("kv","readwrite"); tx.objectStore("kv").put(h,"dir"); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); });
-  }catch(e){ try{ console.warn("[autosave] 记住目录句柄失败(IndexedDB), 刷新后需手动重连: "+(e&&e.message||e)); }catch(_e){} return Promise.resolve(); }
+  }catch(e){ errWarn("autosave·记住句柄", e); /* E2 可降级: 记不住句柄 → 刷新后手动重连, 不打断当前写盘 */ return Promise.resolve(); }
 }
 async function restoreLocalHandleQuiet(){
   if(!supportsFSA()) return;
@@ -1894,13 +1906,13 @@ async function restoreLocalHandleQuiet(){
     const h = await new Promise((res)=>{ const tx=db.transaction("kv","readonly"); const g=tx.objectStore("kv").get("dir"); g.onsuccess=()=>res(g.result||null); g.onerror=()=>res(null); });
     if(!h) return;
     let perm = "prompt";
-    try{ perm = await h.queryPermission({mode:"readwrite"}); }catch(e){}
+    try{ perm = await h.queryPermission({mode:"readwrite"}); }catch(e){ /* E3 预期失败: 老浏览器无该 API → 按未授权处理 */ }
     if(perm!=="granted"){ dirHandle=null; return; }   // 未授权: 交给首次交互时自动申请
     dirHandle = h;
-    try{ autosaveOn=true; await writeToFolder(); }catch(e){ autosaveOn=false; try{ console.warn("[autosave] 自动重连后写盘失败: "+(e&&e.message||e)); }catch(_e){} }
+    try{ autosaveOn=true; await writeToFolder(); }catch(e){ autosaveOn=false; errWarn("autosave·自动重连写盘", e); /* E2 可降级: 写入失败就关自动写盘, localStorage 仍兜底 */ }
     refreshAutosaveUI();
     fsLog("已自动重连本地文件夹 “"+(h.name||"")+"”，改动将自动写盘。",COLOR.green);
-  }catch(e){ try{ console.warn("[autosave] 自动重连本地文件夹失败: "+(e&&e.message||e)); }catch(_e){} }
+  }catch(e){ errWarn("autosave·自动重连", e); /* E2 可降级: 没重连上不影响本次使用, 用户可手动重连 */ }
 }
 /* 每次打开: 若上次授权因新会话过期, 在第一次用户交互时自动重新申请(无需再点专门按钮) */
 let _reconnectArmed=false, _reconnectDone=false;
@@ -1914,16 +1926,16 @@ function armAutoReconnect(){
       const h = await new Promise((res)=>{ const tx=db.transaction("kv","readonly"); const g=tx.objectStore("kv").get("dir"); g.onsuccess=()=>res(g.result||null); g.onerror=()=>res(null); });
       if(!h) return;
       let perm="prompt";
-      try{ perm = await h.queryPermission({mode:"readwrite"}); }catch(e){}
+      try{ perm = await h.queryPermission({mode:"readwrite"}); }catch(e){ /* E3 预期失败: 老浏览器无该 API → 按未授权处理 */ }
       if(perm!=="granted"){
-        try{ perm = await h.requestPermission({mode:"readwrite"}); }catch(e){}
+        try{ perm = await h.requestPermission({mode:"readwrite"}); }catch(e){ /* E3 预期失败: 用户拒绝/浏览器不支持 → 视为未授权 */ }
       }
       if(perm!=="granted") return;
       dirHandle = h;
-      try{ autosaveOn=true; await writeToFolder(); }catch(e){ autosaveOn=false; try{ console.warn("[autosave] 首次交互重连后写盘失败: "+(e&&e.message||e)); }catch(_e){} }
+      try{ autosaveOn=true; await writeToFolder(); }catch(e){ autosaveOn=false; errWarn("autosave·首次交互写盘", e); /* E2 可降级 */ }
       refreshAutosaveUI();
       fsLog("已重新连接本地文件夹 “"+(h.name||"")+"”，自动写盘已开启。",COLOR.green);
-    }catch(e){ try{ console.warn("[autosave] 首次交互重连失败: "+(e&&e.message||e)); }catch(_e){} }
+    }catch(e){ errWarn("autosave·首次交互重连", e); /* E2 可降级: 自动重连失败不影响记账 */ }
   };
   const guard = ()=>{ once(); window.removeEventListener("pointerdown",guard); window.removeEventListener("keydown",guard); };
   window.addEventListener("pointerdown",guard,{once:false});
@@ -2293,7 +2305,7 @@ function periodStartsUpTo(endStart){
   return out;
 }
 /* 发放链累计到**指定周期**(默认当前周期): 统计历史窗口时要按那个时点的发放额算,
-   不能一律用今天的 —— 否则 `report @2026-09` 的"本期发放"会是现在的周期预算。 */
+   不能一律用今天的 —— 否则 `report @2027-09` 的"本期发放"会是现在的周期预算。 */
 function grantedTotalAt(startStr){
   ensureEpoch();
   let sum=0;
@@ -2323,7 +2335,7 @@ function availableBalance(p){
 function periodDayCount(p){ return daysBetween(p.start, p.end) + 1; }
 /* 预算行的首期 = 统计窗口**起点所在**的记账周期。
     口径: summary/report/chart 按查询区间选预算口径,
-   于是 `report @2026-09` 标题写着 2026-09, 表里的"本期发放/本期消费/累计余额"
+   于是 `report @2027-09` 标题写着 2027-09, 表里的"本期发放/本期消费/累计余额"
    却全是今天这个周期的数字(用户报的 bug)。 */
 function periodOfWindow(win){
   const anchor = (win && typeof win.start==="string") ? win.start : todayYMD();
@@ -2473,10 +2485,10 @@ let _kvW = 0;                        // 缓存的列宽(窗口尺寸变化后失
 /* 终端当前可容纳的等宽字符数(拿不到布局信息时返回 0) */
 function termCols(){
   let px = 0;
-  try{ px = (term && term.clientWidth) || (typeof window!=="undefined" && window.innerWidth) || 0; }catch(e){}
+  try{ px = (term && term.clientWidth) || (typeof window!=="undefined" && window.innerWidth) || 0; }catch(e){ /* E3 预期失败: 无布局信息(测试/导出) → 返回 0, 由调用方用固定列宽 */ }
   if(!(px > 0)) return 0;
   let charPx = 0;
-  try{ charPx = textWidthPx("0000000000", term) / 10; }catch(e){}
+  try{ charPx = textWidthPx("0000000000", term) / 10; }catch(e){ /* E3 预期失败: 量不出字宽 → 用 8px 兜底 */ }
   return Math.floor(px / (charPx > 0 ? charPx : 8));   // 兜底: 14px 等宽字体约 8px/字
 }
 /* 标签列宽: 约占终端宽度 1/4, 夹在 [KV_MIN, KV_MAX] */
@@ -2674,7 +2686,7 @@ function catRows(cats, total){
 function plotHeight(kind){
   const base = (kind==="mini") ? MINI_PLOT_H : CHART_PLOT_H;
   let vh = 0;
-  try{ vh = (typeof window!=="undefined" && window.innerHeight) || 0; }catch(e){}
+  try{ vh = (typeof window!=="undefined" && window.innerHeight) || 0; }catch(e){ /* E3 预期失败: 拿不到视口高 → 用基准柱高 */ }
   if(!(vh > 0)) return base;
   const k = Math.min(1.35, Math.max(0.8, vh/1000));
   return Math.round(base*k);
@@ -3076,7 +3088,7 @@ function runCommand(raw){
     pendingCommit = false;
     mutate(()=>dispatch(cmd, tokens));
     commitIfDirty();     // 唯一出口: 数据确实变了才 落盘 + 刷新(H4)
-  }catch(e){
+  }catch(e){ /* E1 用户可见: 命令抛出的异常必须在终端看到; stack 留给控制台定位 */ 
     line([{t:"[ERR] "+ (e && e.message ? e.message : e), c:COLOR.red}]);
     if(e && e.stack) console.error(e);
   }
@@ -3595,7 +3607,7 @@ function doBudget(tokens){
   }
   showBudget();
 }
-/* 逐期预算明细(v0.2.0): 把"发放 → 占用 → 结余/透支 → 累计可用"按期摊开。
+/* 逐期预算明细: 把"发放 → 占用 → 结余/透支 → 累计可用"按期摊开。
    口径与 budget / 顶栏完全一致(全部复用 effectiveBudget / collectWindow / grantedTotalAt / totalChargeAt):
      · 发放 B = 该期 effectiveBudget(当期覆盖优先, 否则默认预算)
      · 消费   = collectWindow(该期起止) —— 分摊成本按落在该期内的天数计
@@ -4051,7 +4063,7 @@ function resetTMapSDK(){
     tmapScriptEl = null; tmapScriptHost = null;
   }
   /* 浏览器里 SDK 挂在 window 上; 不清掉就会一直复用旧 Key 的实例(测试注入的 TMap 是形参, 不受影响) */
-  try{ if(typeof window!=="undefined" && window && "TMap" in window) window.TMap = undefined; }catch(e){}
+  try{ if(typeof window!=="undefined" && window && "TMap" in window) window.TMap = undefined; }catch(e){ /* E3 预期失败: window 不可写(冻结/沙箱) → 旧 SDK 引用由下次加载覆盖 */ }
 }
 function loadTMapSDK(){
   const key = (state && state.settings) ? state.settings.geoKey : "";
@@ -4135,17 +4147,17 @@ function loadGeoCache(){
       geoCache = { place:normalizePlace(o.place), district:normalizePlace(o.district) || districtOf(o.place) };
       return true;
     }
-  }catch(e){ /* 缓存损坏当没缓存 */ }
+  }catch(e){ /* E3 预期失败: 缓存损坏/被禁用 → 当没缓存 */ }
   geoCache = { place:"", district:"" };
   return false;
 }
 function saveGeoCache(){
   try{ localStorage.setItem(GEO_CACHE_KEY, JSON.stringify({place:geoCache.place, district:geoCache.district})); }
-  catch(e){ /* 隐私模式/禁用存储: 缓存非必需, 静默 */ }
+  catch(e){ /* E3 预期失败: 隐私模式/禁用存储 → 地点缓存非必需, 静默 */ }
 }
 function clearGeoCache(){
   geoCache = { place:"", district:"" };
-  try{ localStorage.removeItem(GEO_CACHE_KEY); }catch(e){}
+  try{ localStorage.removeItem(GEO_CACHE_KEY); }catch(e){ /* E3 预期失败: 存储被禁用 → 内存里的缓存已清空即可 */ }
 }
 function setGeoStatus(kind, text){
   geoStatus = { kind, text };
@@ -4234,7 +4246,7 @@ function geoErrorText(err){
 }
 function geoWarnOnce(err){
   const text = geoErrorText(err);
-  try{ console.warn("[geo] "+text); }catch(e){}
+  errWarn("geo", text);   /* E2 可降级: 定位失败不影响记账, 终端按原因提示一次 */
   if(geoWarned.has(text)) return text;
   geoWarned.add(text);
   line([{t:"   ⚠ 自动定位失败: "+text+"  (顶部「设置」页 →「地点与地图 Key」可查 Key / 切全手动, 点击左上角图标重试)", c:COLOR.yellow}]);
@@ -4267,7 +4279,7 @@ function primeGeoLocation(force){
       setGeoStatus("ok", geoCache.district || districtOf(geoCache.place));
       if(geoBadgeEl) geoBadgeEl.title = "当前记账地点 · 点击重新定位";
     })
-    .catch((err)=>{
+    .catch((err)=>{   /* E1 用户可见: 经 geoWarnOnce 汇总原因并播报一次 */
       const reason = geoWarnOnce(err);
       if(geoBadgeEl) geoBadgeEl.title = "定位失败: "+reason+" · 点击重试";
       if(geoCache.place) setGeoStatus("cached", geoCache.district || districtOf(geoCache.place));
@@ -5402,7 +5414,7 @@ function doSearch(tokens){
   for(const r of rows) renderRecordRow(r, { hl });
   blank();
 }
-/* 批量 id 解析(v0.2.0): 支持 `3` / `#3` / `3,5,8` / `3-7` / 混合写法。
+/* 批量 id 解析: 支持 `3` / `#3` / `3,5,8` / `3-7` / 混合写法。
    任何 token 解析失败就整条中止(不做"删一半"—— 那是最难恢复的半成功状态)。 */
 function parseIdList(tokens){
   const ids = new Set(), bad = [];
@@ -5454,7 +5466,7 @@ function doDelete(tokens){
   }
   if(missing.length) line([{t:"  ⚠ 未找到(已跳过): #"+missing.slice(0,10).join(" #")+(missing.length>10?" …":""),c:COLOR.yellow}]);
 }
-/* 批量改类别(v0.2.0): update cat <旧> <新>
+/* 批量改类别: update cat <旧> <新>
    典型场景: 导入/手误产生「餐饮 」与「餐饮」两个类别, 统计被拆散 —— 一条命令合并, 一步撤销。
    同步 categoryBudget(金额相加) 与 categoryMute(任一静默则保留静默), 不让计划与实际脱节。 */
 function batchUpdateCategory(from, to){
@@ -5599,7 +5611,7 @@ function doPayFull(rest){
    这里只放 summary 命令本身 —— 别再复制一份窗口求和。 */
 /* 总结报告渲染。表里的"预算行"(本期发放/占用/结余/累计余额)按**窗口覆盖的记账周期合计**算
    预算按周期发放与结转, 所以它不跟着窗口内的天数走, 但要跟着**查询的那一段**走
-   —— `report @2026-09` 看的是 2026-09 那一段的发放与结转(自然月跨两个记账周期时就是两期之和),
+   —— `report @2027-09` 看的是 2027-09 那一段的发放与结转(自然月跨两个记账周期时就是两期之和),
    不是今天这一期(旧实现一律 currentPeriod())。区间与窗口不完全重合时, 表头会标出预算行用的是哪一段。 */
 function printSummaryReport(win, windowName, opts){
   opts = opts || {};
@@ -5816,7 +5828,7 @@ function parseChartArgs(tokens){
 }
 /* 分桶: 时间桶最多 CHART_MAX_BUCKETS 个(长窗口自动按天合并), 单日窗口改按类别分桶。
    日均基准来自**窗口覆盖的记账周期合计**(与「预算总结」同一口径、同一份 budgetOfWindow()),
-   不再固定用当前周期 —— 否则 `chart @2026-09` 的参考线是今天的日均发放, 与柱高/使用率全都对不上。 */
+   不再固定用当前周期 —— 否则 `chart @2027-09` 的参考线是今天的日均发放, 与柱高/使用率全都对不上。 */
 function chartBuckets(win, isDay, cat){
   const bs = budgetOfWindow(win);
   const pDays = Math.max(1, bs.days);
@@ -5977,7 +5989,7 @@ function trendSeries(data){
    否则窗口变化重画时两条折线会叠在一起(浏览器实测踩过)。 */
 function dropTrendSvg(wrap){
   if(!wrap || !wrap._trendSvg) return false;
-  try{ wrap.removeChild(wrap._trendSvg); }catch(e){ /* 已不在 wrap 里(整块被替换) → 忽略 */ }
+  try{ wrap.removeChild(wrap._trendSvg); }catch(e){ /* E3 预期失败: 节点已不在 wrap 里(整块被替换) */ }
   wrap._trendSvg = null;
   return true;
 }
@@ -6324,7 +6336,7 @@ function download(filename, content, type){
   a.href=url; a.download=filename; document.body.appendChild(a); a.click();
   setTimeout(()=>{URL.revokeObjectURL(url); a.remove();},300);
 }
-/* 明细 CSV(v0.2.0): 一行一条记录, 给 Excel/对账用。
+/* 明细 CSV: 一行一条记录, 给 Excel/对账用。
    · 带 UTF-8 BOM, Excel 双击不乱码; CRLF 行尾; 含逗号/引号/换行的字段按 RFC4180 转义。
    · 金额用两位小数; 应投/已投保留 6 位(投资内部精度), 不用千分位(否则 Excel 会当文本)。 */
 function csvCell(v){
@@ -6704,12 +6716,12 @@ function scrollBottom(){ term.scrollTop = term.scrollHeight; }
 /* modal for add/edit —— 上半部三个选项卡: 单笔消费(add) / 分摊成本(amort) / 经常性支出(recur) */
 let modalMode = "add"; let modalId=null;   // "add" | "edit"(列表行 ✎ 编辑; update 命令的 UI 入口)
 let modalTab = "add";                 // 当前选项卡: "add" | "amort" | "recur"
-const MODAL_PANELS = { add:"mp_add", amort:"mp_amort", recur:"mp_recur" };
+const MODAL_PANELS = { add:"add_panel_add", amort:"add_panel_amort", recur:"add_panel_recur" };
 const MODAL_TITLES = { add:"记一笔消费", amort:"记一笔分摊成本", recur:"记一笔经常性支出" };
 /* 编辑模式只走「单笔消费」表单(提交成 update 命令), 所以隐藏选项卡, 免得在"编辑一条旧记录"时
    切到分摊/经常性面板反而新建一条记录(假编辑)。 */
 function setModalTabsVisible(v){
-  const t = document.getElementById("mTabs");
+  const t = document.getElementById("add_tabs");
   if(t && t.style) t.style.display = v ? "" : "none";
 }
 function setModalTab(tab){
@@ -6719,10 +6731,10 @@ function setModalTab(tab){
     const el = document.getElementById(MODAL_PANELS[key]);
     if(el) el.classList.toggle("hide", key !== modalTab);
   }
-  document.querySelectorAll("#modal .mtabs .mtab").forEach(b=>{
+  document.querySelectorAll("#addModal .mtabs .mtab").forEach(b=>{
     b.classList.toggle("on", b.dataset && b.dataset.mtab === modalTab);
   });
-  document.getElementById("mTitle").textContent = (modalMode==="edit")
+  document.getElementById("add_title").textContent = (modalMode==="edit")
     ? ("编辑记录 #"+modalId)
     : (MODAL_TITLES[modalTab] || MODAL_TITLES.add);
   updateAmortHint();
@@ -6731,11 +6743,11 @@ function setModalTab(tab){
 }
 /* 分摊预览: 总价 ÷ 天数 = 每天; 非法输入用黄色说明原因并阻止提交(输入框加 input 监听, 实时更新) */
 function updateAmortHint(){
-  const el = document.getElementById("fa_hint");
+  const el = document.getElementById("add_amort_hint");
   if(!el) return;
   if(modalTab!=="amort"){ el.textContent=""; el.classList.remove("bad"); return; }
-  const total = parseAmount(document.getElementById("fa_total").value);
-  const d = parseDaysToken(document.getElementById("fa_days").value);
+  const total = parseAmount(document.getElementById("add_amort_total").value);
+  const d = parseDaysToken(document.getElementById("add_amort_days").value);
   if(total==null){
     el.className="mhint"; el.textContent="填「总价」+「分摊天数」后显示每天摊到多少（投资只按总价记一次，不再分摊）。"; return;
   }
@@ -6751,7 +6763,7 @@ function updateAmortHint(){
   }
   /* 起始日期**精确到日**: 留空 = 今天; 非空必须是合法日期, 非法就用黄色说明并阻止提交
      (以前这个字段是 type="month", 提交时硬拼 "-01" —— 起始日被强制吸到每月 1 号) */
-  const chosen = amortPickDate(document.getElementById("fa_date").value);
+  const chosen = amortPickDate(document.getElementById("add_amort_date").value);
   if(!chosen){
     el.className="mhint bad"; el.textContent="起始日期需为 YYYY-MM-DD 的合法日期（也可以留空 = 今天）。"; return;
   }
@@ -6773,15 +6785,15 @@ function updateAmortHint(){
 /* 经常性支出预览: 与提交共用 recurPlan() —— 次数/总价/结束日/是否分摊都在同一处算,
    输入非法用黄色说明并阻止提交(与分摊选项卡同一套交互)。 */
 function updateRecurHint(){
-  const el = document.getElementById("fr_hint");
+  const el = document.getElementById("add_recur_hint");
   if(!el) return;
   if(modalTab!=="recur"){ el.className="mhint"; el.textContent=""; return; }
-  const amt  = parseAmount(document.getElementById("fr_amt").value);
-  const durV = parseIntIn(document.getElementById("fr_dur").value, 1, 9999);
-  const durU = document.getElementById("fr_dur_unit").value;
-  const freq = document.getElementById("fr_freq").value;
-  const split = !!document.getElementById("fr_split").checked;
-  const picked = amortPickDate(document.getElementById("fr_date").value);
+  const amt  = parseAmount(document.getElementById("add_recur_amt").value);
+  const durV = parseIntIn(document.getElementById("add_recur_dur").value, 1, 9999);
+  const durU = document.getElementById("add_recur_dur_unit").value;
+  const freq = document.getElementById("add_recur_freq").value;
+  const split = !!document.getElementById("add_recur_split").checked;
+  const picked = amortPickDate(document.getElementById("add_recur_date").value);
   if(amt==null || !picked){
     el.className="mhint";
     el.textContent="填「每次金额 + 起始日期 + 持续时间」后显示：共几笔、总价、结束日期、扣款日；勾选「自动分摊」则只记一笔。";
@@ -6814,27 +6826,27 @@ function amortPickDate(raw){
   return fixed ? { date: fixed, blank:false } : null;
 }
 function openAdd(){ modalMode="add"; modalId=null;
-  document.getElementById("f_amt").value=""; document.getElementById("f_note").value="";
-  document.getElementById("f_place").value="";
-  document.getElementById("f_date").value=todayYMD(); document.getElementById("f_cat").value="";
-  document.getElementById("fa_total").value=""; document.getElementById("fa_days").value="";
-  document.getElementById("fa_note").value=""; document.getElementById("fa_place").value=""; document.getElementById("fa_cat").value="";
-  document.getElementById("fa_date").value=todayYMD();   // 精确到日(以前给的是 YYYY-MM)
+  document.getElementById("add_amt").value=""; document.getElementById("add_note").value="";
+  document.getElementById("add_place").value="";
+  document.getElementById("add_date").value=todayYMD(); document.getElementById("add_cat").value="";
+  document.getElementById("add_amort_total").value=""; document.getElementById("add_amort_days").value="";
+  document.getElementById("add_amort_note").value=""; document.getElementById("add_amort_place").value=""; document.getElementById("add_amort_cat").value="";
+  document.getElementById("add_amort_date").value=todayYMD();   // 精确到日(以前给的是 YYYY-MM)
   /* 经常性支出: 默认"12 个月、每月一次、不分摊"—— 最常见的订阅/房租口径 */
-  document.getElementById("fr_amt").value=""; document.getElementById("fr_cat").value="";
-  document.getElementById("fr_date").value=todayYMD();
-  document.getElementById("fr_dur").value="12";
-  document.getElementById("fr_dur_unit").value="month";
-  document.getElementById("fr_freq").value="month";
-  document.getElementById("fr_split").checked=false;
-  document.getElementById("fr_note").value="";
-  setWalletSelect("f_wallet", null);            // 支付钱包回到「默认钱包」
-  setWalletSelect("fa_wallet", null);
-  setWalletSelect("fr_wallet", null);
+  document.getElementById("add_recur_amt").value=""; document.getElementById("add_recur_cat").value="";
+  document.getElementById("add_recur_date").value=todayYMD();
+  document.getElementById("add_recur_dur").value="12";
+  document.getElementById("add_recur_dur_unit").value="month";
+  document.getElementById("add_recur_freq").value="month";
+  document.getElementById("add_recur_split").checked=false;
+  document.getElementById("add_recur_note").value="";
+  setWalletSelect("add_wallet", null);            // 支付钱包回到「默认钱包」
+  setWalletSelect("add_amort_wallet", null);
+  setWalletSelect("add_recur_wallet", null);
   setModalTabsVisible(true);           // 新增模式: 三个选项卡都在
   setModalTab("add");                  // 每次打开都回到最常用的"单笔消费"
-  openOverlay("modalWrap");
-  document.getElementById("f_amt").focus();
+  openOverlay("addWrap");
+  document.getElementById("add_amt").focus();
 }
 /* H5: 列表行 ✎ 编辑 —— 接活原来不可达的弹窗 edit 分支(modalMode="edit" / modalId=记录 id)。
    提交时仍拼成 update 命令回灌 runCommand, 与命令行是同一条通道。
@@ -6846,15 +6858,15 @@ function openEdit(r){
   }
   modalMode="edit"; modalId=r.id;
   setModalTabsVisible(false);
-  document.getElementById("f_amt").value  = r.amount;
-  document.getElementById("f_cat").value  = r.category;
-  document.getElementById("f_date").value = r.date;
-  document.getElementById("f_note").value = r.note || "";
-  document.getElementById("f_place").value = r.place || "";
-  setWalletSelect("f_wallet", r.wallet);        // 预填这条记录的付款钱包(默认钱包 / 旧记录 → 不带 $ 参数)
+  document.getElementById("add_amt").value  = r.amount;
+  document.getElementById("add_cat").value  = r.category;
+  document.getElementById("add_date").value = r.date;
+  document.getElementById("add_note").value = r.note || "";
+  document.getElementById("add_place").value = r.place || "";
+  setWalletSelect("add_wallet", r.wallet);        // 预填这条记录的付款钱包(默认钱包 / 旧记录 → 不带 $ 参数)
   setModalTab("add");                  // 编辑固定单笔表单(标题会变成「编辑记录 #id」)
-  openOverlay("modalWrap");
-  document.getElementById("f_amt").focus();
+  openOverlay("addWrap");
+  document.getElementById("add_amt").focus();
 }
 function refreshCatlist(){
   const d=document.getElementById("catlist"); d.innerHTML="";
@@ -7160,21 +7172,21 @@ function applyBudget(kind){
   /* 统一走 config 设置通道: now = 只改当期; 不带 now = 改默认(各期) */
   runCommand(kind==="default" ? ("config set budget "+v) : ("config set budget "+v+" now"));
 }
-function closeModal(){ document.getElementById("modalWrap").classList.remove("open"); }
+function closeModal(){ document.getElementById("addWrap").classList.remove("open"); }
 function submitModal(){
   if(modalTab==="amort"){ submitAmort(); return; }
   if(modalTab==="recur"){ submitRecur(); return; }
-  const amt=parseAmount(document.getElementById("f_amt").value);
-  const cat=document.getElementById("f_cat").value.trim();
-  const date=document.getElementById("f_date").value||todayYMD();
-  const note=document.getElementById("f_note").value.trim();
-  const place=document.getElementById("f_place").value.trim();
+  const amt=parseAmount(document.getElementById("add_amt").value);
+  const cat=document.getElementById("add_cat").value.trim();
+  const date=document.getElementById("add_date").value||todayYMD();
+  const note=document.getElementById("add_note").value.trim();
+  const place=document.getElementById("add_place").value.trim();
   if(amt==null){ alertModal("金额需为大于0的数字"); return; }
   if(!cat){ alertModal("请输入类别，如 餐饮 / 交通"); return; }
   closeModal();
   // 编辑模式清空地点 → 回灌 #- 才会真的清掉; 新增模式留空就什么都不带(不填则空着)
   const placePart = place ? " "+quotePlace(place) : (modalMode==="edit" ? " #-" : "");
-  const walletPart = modalWalletPart("f_wallet");   // 选了非默认钱包才带 $钱包
+  const walletPart = modalWalletPart("add_wallet");   // 选了非默认钱包才带 $钱包
   const cmd = modalMode==="edit"
     ? "update "+modalId+" "+amt+" "+cat+(note?" "+quoteNote(note):"")+" @"+date+walletPart+placePart
     : "add "+amt+" "+cat+(note?" "+quoteNote(note):"")+" @"+date+walletPart+placePart;
@@ -7183,11 +7195,11 @@ function submitModal(){
 }
 /* 分摊成本选项卡的提交: 与命令行同一条 amort 命令(拼串回灌 runCommand, 保证双通道行为一致) */
 function submitAmort(){
-  const total=parseAmount(document.getElementById("fa_total").value);
-  const d=parseDaysToken(document.getElementById("fa_days").value);
-  const cat=document.getElementById("fa_cat").value.trim();
-  const note=document.getElementById("fa_note").value.trim();
-  const place=document.getElementById("fa_place").value.trim();
+  const total=parseAmount(document.getElementById("add_amort_total").value);
+  const d=parseDaysToken(document.getElementById("add_amort_days").value);
+  const cat=document.getElementById("add_amort_cat").value.trim();
+  const note=document.getElementById("add_amort_note").value.trim();
+  const place=document.getElementById("add_amort_place").value.trim();
   if(total==null){ alertModal("总价需为大于0的数字"); return; }
   if(!d){ alertModal("分摊天数需为 ≥ "+AMORT_MIN_DAYS+" 的整数天"); return; }
   if(!Number.isInteger(d.days) || d.days<AMORT_MIN_DAYS || d.days>AMORT_MAX_DAYS){
@@ -7197,12 +7209,12 @@ function submitAmort(){
   if(!cat){ alertModal("请输入类别，如 房租 / 会员"); return; }
   /* 起始日期精确到日: 留空则**不带 @参数**(与命令行的默认语义完全一致 = 今天);
      填了但解析不了就提示并中止 —— 以前是静默拼成"本月 1 号", 用户选的日会被丢掉(B6/B7)。 */
-  const picked = amortPickDate(document.getElementById("fa_date").value);
+  const picked = amortPickDate(document.getElementById("add_amort_date").value);
   if(!picked){ alertModal("起始日期需为 YYYY-MM-DD 的合法日期（或留空 = 今天）"); return; }
   closeModal();
   const cmd = "amort "+total+" "+d.days+" "+cat+(note?" "+quoteNote(note):"")
             + (picked.blank ? "" : (" @"+picked.date))
-            + modalWalletPart("fa_wallet")
+            + modalWalletPart("add_amort_wallet")
             + (place ? " "+quotePlace(place) : "");
   input.value = cmd; input.focus();
   runCommand(cmd);
@@ -7210,26 +7222,26 @@ function submitAmort(){
 /* 经常性支出选项卡的提交: 与命令行同一条通道(拼 recur 命令回灌 runCommand),
    因此与键盘输入完全等价 —— 校验失败不关窗、不落数据; 成功则由 runCommand 一次提交/一步撤销。 */
 function submitRecur(){
-  const amt = parseAmount(document.getElementById("fr_amt").value);
-  const cat = document.getElementById("fr_cat").value.trim();
-  const durV = parseIntIn(document.getElementById("fr_dur").value, 1, 9999);
-  const durU = document.getElementById("fr_dur_unit").value;
-  const freq = document.getElementById("fr_freq").value;
-  const split = !!document.getElementById("fr_split").checked;
-  const note = document.getElementById("fr_note").value.trim();
-  const picked = amortPickDate(document.getElementById("fr_date").value);
+  const amt = parseAmount(document.getElementById("add_recur_amt").value);
+  const cat = document.getElementById("add_recur_cat").value.trim();
+  const durV = parseIntIn(document.getElementById("add_recur_dur").value, 1, 9999);
+  const durU = document.getElementById("add_recur_dur_unit").value;
+  const freq = document.getElementById("add_recur_freq").value;
+  const split = !!document.getElementById("add_recur_split").checked;
+  const note = document.getElementById("add_recur_note").value.trim();
+  const picked = amortPickDate(document.getElementById("add_recur_date").value);
   if(!cat){ alertModal("请输入类别，如 房租 / 会员"); return; }
   if(!picked){ alertModal("起始日期需为 YYYY-MM-DD 的合法日期"); return; }
   const plan = recurPlan({ amount:amt, durValue:durV, durUnit:durU, freq, start:picked.date, split });
   if(!plan.ok){ alertModal(plan.msg); return; }
   closeModal();
   const cmd = "recur "+plan.amount+" "+cat+" "+(plan.durValue+RECUR_UNITS[plan.durUnit])+" "+RECUR_UNITS[plan.freq]
-            + " @"+plan.start + (split ? " 分摊" : "") + modalWalletPart("fr_wallet") + (note ? " "+quoteNote(note) : "");
+            + " @"+plan.start + (split ? " 分摊" : "") + modalWalletPart("add_recur_wallet") + (note ? " "+quoteNote(note) : "");
   input.value = cmd; input.focus();
   runCommand(cmd);
 }
 function quote(s){ return '"'+String(s).replace(/\\/g,"\\\\").replace(/"/g,'\\"')+'"'; }
-function alertModal(msg){ const old=document.getElementById("btnSubmit").textContent; document.getElementById("btnSubmit").textContent=msg; setTimeout(()=>{document.getElementById("btnSubmit").textContent="确认";},1400); }
+function alertModal(msg){ const old=document.getElementById("add_ok").textContent; document.getElementById("add_ok").textContent=msg; setTimeout(()=>{document.getElementById("add_ok").textContent="确认";},1400); }
 
 /* ---- 浮层互斥 ----
    现象: 点第二个下拉时 toggleDd() 只 toggle 自己并 stopPropagation, document 的"点空白收起"
@@ -7237,7 +7249,7 @@ function alertModal(msg){ const old=document.getElementById("btnSubmit").textCon
    规则: 全局同时最多一个浮层 open —— 打开任一下拉/弹窗前, 先关掉其它所有浮层。
    下拉与弹窗都走这两个入口, 不再各写一份 close 清单(F1 横向重复)。 */
 const DD_IDS = ["listDd","reportDd","exportDd","importDd"];   // configDd/geoDd 分别随「配置 ▾」「地点 ▾」一起移除(配置在设置页)
-const MODAL_IDS = ["modalWrap","budgetWrap","investWrap","dateWrap","geoWrap","catWrap","periodWrap","pasteWrap","confirmWrap"];
+const MODAL_IDS = ["addWrap","budgetWrap","investWrap","dateWrap","geoWrap","catWrap","periodWrap","pasteWrap","confirmWrap"];
 function closeAllOverlays(except){
   for(const id of DD_IDS.concat(MODAL_IDS)){
     if(id===except) continue;
@@ -7295,7 +7307,7 @@ function bindToolbar(){
     ev.target.value="";
     if(!file) return;
     try{ openRestorePreview(await file.text()); }
-    catch(e){ line([{t:"导入失败: "+(e&&e.message||e), c:COLOR.red}]); }
+    catch(e){ /* E1 用户可见 */ line([{t:"导入失败: "+(e&&e.message||e), c:COLOR.red}]); }
   });
   // 点空白处收起下拉(清单走 DD_IDS 单一来源)
   document.addEventListener("click",(ev)=>{
@@ -7405,7 +7417,7 @@ function openNativePicker(nativeId, textId, kind){
   nat.value = f.ok ? f.value : "";
   try{
     if(typeof nat.showPicker === "function"){ nat.showPicker(); return; }
-  }catch(e){ /* 少数浏览器/环境不允许, 退回到下面提示手动输入 */ }
+  }catch(e){ /* E3 预期失败: 少数浏览器/环境不允许 showPicker → 下面提示手动输入 */ }
   setDateHint(((kind==="month")?"月份":"日期")+"请直接按 "+(kind==="month"?"YYYY-MM":"YYYY-MM-DD")+" 输入（当前浏览器不支持弹出选择器）。", true);
   dateModalEl(textId).focus();
 }
@@ -7417,41 +7429,41 @@ function onNativePick(nativeId, textId, kind){
   updateDatePreview();
 }
 function bindModal(){
-  document.getElementById("btnCancel").addEventListener("click",closeModal);
-  document.getElementById("btnSubmit").addEventListener("click",submitModal);
-  document.getElementById("modalWrap").addEventListener("click",(e)=>{ if(e.target.id==="modalWrap") closeModal(); });
-  [document.getElementById("f_amt"),document.getElementById("f_date"),document.getElementById("f_cat"),
-   document.getElementById("f_note"),document.getElementById("f_place")]
+  document.getElementById("add_cancel").addEventListener("click",closeModal);
+  document.getElementById("add_ok").addEventListener("click",submitModal);
+  document.getElementById("addWrap").addEventListener("click",(e)=>{ if(e.target.id==="addWrap") closeModal(); });
+  [document.getElementById("add_amt"),document.getElementById("add_date"),document.getElementById("add_cat"),
+   document.getElementById("add_note"),document.getElementById("add_place")]
     .forEach(el=>el.addEventListener("keydown",(e)=>{ if(e.key==="Enter") submitModal(); }));
   // 「记一笔」的两个选项卡 + 分摊预览(输入即预览, 与"配置预算"弹窗的实时预览同一风格)
-  document.querySelectorAll("#modal .mtabs .mtab").forEach(b=>{
+  document.querySelectorAll("#addModal .mtabs .mtab").forEach(b=>{
     b.addEventListener("click",()=>setModalTab(b.dataset && b.dataset.mtab));
   });
-  ["fa_total","fa_days","fa_date"].forEach(id=>{
+  ["add_amort_total","add_amort_days","add_amort_date"].forEach(id=>{
     const el=document.getElementById(id); if(el) el.addEventListener("input",updateAmortHint);
   });
   /* 单笔消费: 金额 / 日期 / 支付钱包 任一改动都重算余额提示 */
-  ["f_amt","f_date","f_wallet"].forEach(id=>{
+  ["add_amt","add_date","add_wallet"].forEach(id=>{
     const el=document.getElementById(id);
     if(el){ el.addEventListener("input",updateAddHint); el.addEventListener("change",updateAddHint); }
   });
   /* 经常性支出: 金额/持续/起始日/分摊勾选 输入即重算; 两个下拉用 change; Enter 提交 */
-  ["fr_amt","fr_dur","fr_date"].forEach(id=>{
+  ["add_recur_amt","add_recur_dur","add_recur_date"].forEach(id=>{
     const el=document.getElementById(id);
     if(el) el.addEventListener("input",updateRecurHint);
   });
-  ["fr_dur_unit","fr_freq"].forEach(id=>{
+  ["add_recur_dur_unit","add_recur_freq"].forEach(id=>{
     const el=document.getElementById(id);
     if(el) el.addEventListener("change",updateRecurHint);
   });
-  const frSplit = document.getElementById("fr_split");
+  const frSplit = document.getElementById("add_recur_split");
   if(frSplit) frSplit.addEventListener("change",updateRecurHint);
-  ["fr_amt","fr_dur","fr_cat","fr_date","fr_note"].forEach(id=>{
+  ["add_recur_amt","add_recur_dur","add_recur_cat","add_recur_date","add_recur_note"].forEach(id=>{
     const el=document.getElementById(id);
     if(el) el.addEventListener("keydown",(e)=>{ if(e.key==="Enter") submitModal(); });
   });
-  [document.getElementById("fa_total"),document.getElementById("fa_days"),document.getElementById("fa_cat"),
-   document.getElementById("fa_note"),document.getElementById("fa_place")]
+  [document.getElementById("add_amort_total"),document.getElementById("add_amort_days"),document.getElementById("add_amort_cat"),
+   document.getElementById("add_amort_note"),document.getElementById("add_amort_place")]
     .forEach(el=>el.addEventListener("keydown",(e)=>{ if(e.key==="Enter") submitModal(); }));
   // 预算弹窗
   document.getElementById("b_cancel").addEventListener("click",closeBudgetModal);
@@ -7484,7 +7496,7 @@ function bindModal(){
     el.addEventListener("change", updatePeriodModal);        // 原生日历选完只发 change
     el.addEventListener("keydown",(e)=>{ if(e.key==="Enter") savePeriodModal(); });
   });
-  // 批量粘贴导入 + 通用确认弹窗(v0.2.0)
+  // 批量粘贴导入 + 通用确认弹窗
   document.getElementById("paste_cancel").addEventListener("click",()=>document.getElementById("pasteWrap").classList.remove("open"));
   document.getElementById("paste_check").addEventListener("click",previewPasteImport);
   document.getElementById("paste_ok").addEventListener("click",submitPasteImport);
@@ -7710,11 +7722,11 @@ function textWidthPx(s, el){
     if(!_cv){ _cv = document.createElement("canvas"); _ctx2 = _cv.getContext && _cv.getContext("2d"); }
     if(_ctx2){
       let f="15px monospace";
-      try{ f = getComputedStyle(el || input).font || f; }catch(e){}
+      try{ f = getComputedStyle(el || input).font || f; }catch(e){ /* E3 预期失败: 元素未挂载 → 用默认等宽字体 */ }
       _ctx2.font = f;
       return _ctx2.measureText(s).width;
     }
-  }catch(e){}
+  }catch(e){ /* E3 预期失败: 拿不到 canvas 2d 上下文 → 返回 0, 由调用方兜底 */ }
   return 0;
 }
 function hideGhost(){ ghostSuffixCache=null;
@@ -7733,7 +7745,7 @@ function updateGhost(){
 }
 function caretAtEnd(){
   try{ if(input.selectionEnd==null) return true; return input.selectionEnd===input.value.length; }
-  catch(e){ return true; }
+  catch(e){ return true; /* E3 预期失败: 非输入元素上读 selectionEnd 会抛 → 当作光标在末尾 */ }
 }
 let comp=null; // {list,i,cur,hasTrailing,base,hint}
 function handleTab(){
@@ -7779,7 +7791,7 @@ function bindInput(){
   input.addEventListener("blur", hideGhost);
 }
 let history=[], hIdx=-1;
-/* 历史持久化(v0.2.0): 独立 localStorage 键, 最多 HIST_MAX 条。
+/* 历史持久化: 独立 localStorage 键, 最多 HIST_MAX 条。
    geokey 类命令不落盘(Key 已在 settings 里, 不在第二个地方再存一份明文); 内存里仍保留, 方便本次会话重跑。 */
 function loadHistory(){
   try{
@@ -7787,13 +7799,13 @@ function loadHistory(){
     if(!raw) return;
     const arr = JSON.parse(raw);
     if(Array.isArray(arr)) history = arr.filter(x=>typeof x==="string" && x).slice(-HIST_MAX);
-  }catch(e){ /* 历史不是账本数据: 坏了就静默从空开始, 不能影响启动 */ }
+  }catch(e){ /* E3 预期失败: 历史不是账本数据 —— 坏了就从空开始, 不能影响启动 */ }
 }
 function saveHistory(){
   try{
     const keep = history.filter(x=>!/^config\s+set\s+(geokey|mapkey|key)\s/i.test(x)).slice(-HIST_MAX);
     localStorage.setItem(HIST_KEY, JSON.stringify(keep));
-  }catch(e){ /* 写满/禁用 localStorage 时历史只是不持久化, 不影响记账 */ }
+  }catch(e){ /* E3 预期失败: 写满/禁用存储 → 历史只是不持久化, 不影响记账 */ }
 }
 function historyUp(){ if(!history.length) return; if(hIdx<0) hIdx=history.length-1; else hIdx=Math.max(0,hIdx-1); input.value=history[hIdx]; }
 function historyDown(){ if(hIdx<0) return; hIdx++; if(hIdx>=history.length){ hIdx=-1; input.value=""; } else input.value=history[hIdx]; }
@@ -7920,7 +7932,7 @@ function afterPageCommand(before, lines0){
 /* ---- 「记一笔」三个面板的支付钱包下拉(单一实现) ----
    第一项 = 默认钱包, 其余钱包按名称列出。空值 / 默认钱包 都表示"用默认钱包付款", 提交时不带 $ 参数 ——
    所以不选钱包时回灌的命令字符串保持原样(老用法、老脚本、撤销栈都不受影响)。 */
-const WALLET_SELECTS = ["f_wallet","fa_wallet","fr_wallet"];
+const WALLET_SELECTS = ["add_wallet","add_amort_wallet","add_recur_wallet"];
 function refreshWalletSelects(){
   const def = defaultWallet();
   for(const id of WALLET_SELECTS){
@@ -7959,12 +7971,12 @@ function walletSelectId(id){
    编辑态不提示: update 比的是"改后金额", 而余额里已经扣过这条记录的原金额,
    直接比会误报(把 50 改成 60 也可能报不足) —— 要看余额请去「钱包」页。 */
 function updateAddHint(){
-  const el = document.getElementById("f_hint");
+  const el = document.getElementById("add_hint");
   if(!el) return;
   if(modalMode==="edit"){ el.className = "mhint"; el.textContent = ""; return; }
-  const amt = parseAmount(document.getElementById("f_amt").value);
-  const date = document.getElementById("f_date").value || todayYMD();
-  const f = (amt!=null && amt>0) ? walletFunds(walletSelectId("f_wallet"), amt, date) : null;
+  const amt = parseAmount(document.getElementById("add_amt").value);
+  const date = document.getElementById("add_date").value || todayYMD();
+  const f = (amt!=null && amt>0) ? walletFunds(walletSelectId("add_wallet"), amt, date) : null;
   el.className = "mhint" + (f ? " bad" : "");
   el.textContent = f ? walletShortText(f) : "";
 }

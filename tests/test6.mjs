@@ -110,11 +110,11 @@ function eq(name, a, b){ ok(name, JSON.stringify(a)===JSON.stringify(b), "got " 
   S.openEdit(rec);
   eq("H5.20 openEdit 进入编辑模式", S.modalMode, "edit");
   eq("H5.21 modalId 指向被编辑的记录", S.modalId, rec.id);
-  eq("H5.22 标题显示「编辑记录 #id」", S.__doc.getElementById("mTitle").textContent, "编辑记录 #"+rec.id);
-  eq("H5.23 表单预填金额", S.__doc.getElementById("f_amt").value, rec.amount);
-  eq("H5.24 表单预填类别", S.__doc.getElementById("f_cat").value, rec.category);
-  eq("H5.25 表单预填日期", S.__doc.getElementById("f_date").value, rec.date);
-  eq("H5.26 编辑模式隐藏选项卡(不让它新建 amort)", S.__doc.getElementById("mTabs").style.display, "none");
+  eq("H5.22 标题显示「编辑记录 #id」", S.__doc.getElementById("add_title").textContent, "编辑记录 #"+rec.id);
+  eq("H5.23 表单预填金额", S.__doc.getElementById("add_amt").value, rec.amount);
+  eq("H5.24 表单预填类别", S.__doc.getElementById("add_cat").value, rec.category);
+  eq("H5.25 表单预填日期", S.__doc.getElementById("add_date").value, rec.date);
+  eq("H5.26 编辑模式隐藏选项卡(不让它新建 amort)", S.__doc.getElementById("add_tabs").style.display, "none");
   S.setModalTab("amort");
   eq("H5.27 编辑模式不能切到分摊选项卡", S.modalTab, "add");
 }
@@ -125,15 +125,15 @@ function eq(name, a, b){ ok(name, JSON.stringify(a)===JSON.stringify(b), "got " 
   S.runCommand("add 50 餐饮 午餐");
   const id = S.state.records[0].id, cnt = S.state.records.length;
   S.openEdit(S.state.records[0]);
-  S.__doc.getElementById("f_amt").value = "80";
-  S.__doc.getElementById("f_cat").value = "交通";
-  S.__doc.getElementById("f_note").value = "打车";
+  S.__doc.getElementById("add_amt").value = "80";
+  S.__doc.getElementById("add_cat").value = "交通";
+  S.__doc.getElementById("add_note").value = "打车";
   S.submitModal();
   eq("H5.28 编辑提交不新增记录", S.state.records.length, cnt);
   const r = S.state.records[0];
   eq("H5.29 编辑提交改的是同一条 id", r.id, id);
   eq("H5.30 金额/类别/备注都更新", [r.amount, r.category, r.note], [80, "交通", "打车"]);
-  ok("H5.31 提交后弹窗关闭", !S.__doc.getElementById("modalWrap").classList.contains("open"), "");
+  ok("H5.31 提交后弹窗关闭", !S.__doc.getElementById("addWrap").classList.contains("open"), "");
 }
 
 /* ---------- 12. openAdd 复位(不残留编辑模式) ---------- */
@@ -143,8 +143,8 @@ function eq(name, a, b){ ok(name, JSON.stringify(a)===JSON.stringify(b), "got " 
   S.openEdit(S.state.records[0]);
   S.openAdd();
   eq("H5.32 openAdd 复位为新增模式", S.modalMode, "add");
-  eq("H5.33 openAdd 恢复选项卡显示", S.__doc.getElementById("mTabs").style.display, "");
-  eq("H5.34 openAdd 标题复位", S.__doc.getElementById("mTitle").textContent, "记一笔消费");
+  eq("H5.33 openAdd 恢复选项卡显示", S.__doc.getElementById("add_tabs").style.display, "");
+  eq("H5.34 openAdd 标题复位", S.__doc.getElementById("add_title").textContent, "记一笔消费");
 }
 
 /* ---------- 13. 列表行: 第二个按钮是 ✎ 编辑, 点击进入 edit ---------- */

@@ -591,26 +591,26 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
   eq("J9 分摊照常入账, 钱包按总价扣", [A.state.records.length, A.walletBalance(wid(A,"微信"))], [1, -300]);
 
   const M = seeded(); M.openAdd();            // 「记一笔」表单里的内联提示(走真实入口: setModalTab 重算)
-  $(M,"f_amt").value = "600"; $(M,"f_wallet").value = "微信"; M.setModalTab("add");
-  const hint = $(M,"f_hint");
+  $(M,"add_amt").value = "600"; $(M,"add_wallet").value = "微信"; M.setModalTab("add");
+  const hint = $(M,"add_hint");
   ok("J10 弹窗内联提示: 选钱包+填金额即显示余额不足",
      /余额不足/.test(hint.textContent) && has(hint, "bad"), hint.textContent);
-  $(M,"f_amt").value = "100"; M.setModalTab("add");
+  $(M,"add_amt").value = "100"; M.setModalTab("add");
   ok("J11 金额改回够付后提示消失", hint.textContent === "" && !has(hint, "bad"), hint.textContent);
 
   /* 编辑态不提示: update 比的是"改后金额", 而余额里已经扣过这条记录的原金额, 直接比会误报 */
   const E = seeded();
   run(E, "add 30 餐饮 午餐 $微信");            // 微信 500 → 470
   E.openEdit(E.state.records[0]);
-  $(E,"f_amt").value = "480"; E.setModalTab("add");
+  $(E,"add_amt").value = "480"; E.setModalTab("add");
   ok("J12 编辑旧记录不显示余额提示(避免把 30 改成 480 误判成不足)",
-     $(E,"f_hint").textContent === "" && !has($(E,"f_hint"), "bad"), $(E,"f_hint").textContent);
+     $(E,"add_hint").textContent === "" && !has($(E,"add_hint"), "bad"), $(E,"add_hint").textContent);
 }
 
 /* ================= H. 规范自检 ================= */
 {
-  eq("H1 版本号 v0.2.0", mk().APP_VERSION, "v0.2.0");
-  ok("H2 README 当前版本 = v0.2.0", /当前版本：\*\*v0\.2\.0\*\*/.test(readme), "");
+  eq("H1 版本号 v0.2.1", mk().APP_VERSION, "v0.2.1");
+  ok("H2 README 当前版本 = v0.2.1", /当前版本：\*\*v0\.2\.1\*\*/.test(readme), "");
   ok("H3 README 有钱包章节与三页说明", /^## 钱包/m.test(readme) && /主页 \/ 钱包 \/ 设置|三页|三个页面/.test(readme) && /设置页/.test(readme), "");
   ok("H4 .page-hide 带 !important(主页元素自带 display:flex, 会盖掉原生 [hidden])", /\.page-hide\{display:none !important;\}/.test(html), "");
   ok("H5 页面导航有三项且 data-page 齐全", ['data-page="home"','data-page="wallet"','data-page="settings"'].every(s => html.includes(s)), "");
@@ -619,7 +619,7 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
   const bad = [...html.matchAll(/innerHTML\s*=\s*([^;]+);/g)].map(m => m[1].trim()).filter(v => v !== '""' && v !== "''" && !/^String\(v==null\?""\:v\)$/.test(v));
   eq("H6 新增代码没有引入非空 innerHTML 赋值", bad, []);
   ok("H7 五个「取消/关闭」按钮带 data-close(设置页里隐藏)", ['b_cancel','i_cancel','p_cancel','g_cancel','c_cancel'].every(id => new RegExp('id="'+id+'"[^>]*data-close="1"').test(html)), "");
-  ok("H8 「记一笔」三个面板都有支付钱包下拉", ['f_wallet','fa_wallet','fr_wallet'].every(id => new RegExp('<select id="'+id+'"').test(html)), "");
+  ok("H8 「记一笔」三个面板都有支付钱包下拉", ['add_wallet','add_amort_wallet','add_recur_wallet'].every(id => new RegExp('<select id="'+id+'"').test(html)), "");
   ok("H9 主页五个顶层元素都有 id(showPage 靠它收起/恢复)", ['id="statusbar"','id="toolbar"','id="investbar"','id="term"','id="pageFooter"'].every(s => html.includes(s)), "");
   ok("H10 help 里有 wallet 与 config set monthstart", (()=>{ const S = mk(); S.clearTerm(); S.runCommand("help"); const h = out(S); return /wallet \[子命令\]/.test(h) && /wallet add <名称>/.test(h) && /config set monthstart <1-28>/.test(h); })(), "");
   ok("H11 用法串都标了 [$钱包]", /add <金额> <类别> \[备注\.\.\] \[@日期\] \[#地点\] \[\$钱包\]/.test(html) && /amort <总价> <天数> <类别> \[备注\.\.\] \[@开始日期\] \[#地点\] \[\$钱包\]/.test(html) && /update <id> <金额> <类别> \[备注\.\.\] \[@日期\] \[#地点\] \[\$钱包\]/.test(html), "");

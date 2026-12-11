@@ -25,7 +25,7 @@ const SUITES = [
   { file:"test13.mjs", expect:50,  what:"持久化容量: localStorage 写满(QuotaExceededError)时 .json 仍全量落盘/内容取自内存 state(非复制)/每次全量非增量/关闭自动写盘的真实风险/最大可记账条数换算" },
   { file:"test14.mjs", expect:269, what:"v0.1.4 余额确认(记支出/分摊超过钱包余额提示, 只提示不拦账) + v0.1.2 负可用对照修复 + v0.1.1 钱包间转账 + v0.1.0 三页外壳/钱包/设置页: 归一化/迁移/备份往返/wallet 命令族/付款口径(总价且截至今天)/$钱包 位置无关/预算可用为负时对照差值不超过钱包余额/「记一笔」下拉/页面切换与浮层/回显/页内表单/设置页挂载/月起始日/日期校验" },
   { file:"test15.mjs", expect:94,  what:"v0.1.3 仅记账模式(未设预算): budget=0 语义与归一化/命令入口(budget off·default 0·config set budget 0)/应投停用且历史应投与已投不清零/顶栏与理财条/记账版 budget 页/总结·图表·导出·预测·资产/设置页与弹窗/消费口径一致与预算模式回归" },
-  { file:"test16.mjs", expect:100,  what:"v0.2.0: budget log 逐期明细(口径同源/只读/limit/仅记账形态) + CSV 明细导出(BOM/转义/行数) + 批量粘贴导入(CSV/TSV/空格/错误行/一步撤销) + 导入前预览(差异/版本拒绝/确认取消) + 批量 del/update cat + 历史持久化与 Ctrl+R + M3 解析入口 + M5 data-action 拆分 + M7 BACKUP_FORMAT" },
+  { file:"test16.mjs", expect:124,  what:"v0.2.0: budget log 逐期明细(口径同源/只读/limit/仅记账形态) + CSV 明细导出(BOM/转义/行数) + 批量粘贴导入(CSV/TSV/空格/错误行/一步撤销) + 导入前预览(差异/版本拒绝/确认取消) + 批量 del/update cat + 历史持久化与 Ctrl+R + M3 解析入口 + M5 data-action 拆分 + M7 BACKUP_FORMAT + v0.2.1 M4 弹窗骨架/控件 ID + M6 错误策略三档 + M8 事务化 mutate" },
   { file:"test17.mjs", expect:136, what:"v0.2.0: 终端配色主题(名字解析/命令/撤销/备份往返/设置页回灌/主题 CSS 只含颜色令牌/JS 无新增颜色字面量/色板重建/重绘替换) + 趋势线(参数解析/累计口径恒等式/单独出图/叠加/默认不出现/单桶提示/补全)" },
 ];
 

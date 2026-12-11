@@ -499,7 +499,7 @@ function near(name, a, b, eps=1e-6){ ok(name, Math.abs(a-b)<=eps, "got "+a+" wan
   await S.scheduleFileWrite();   // DOM stub 没有 showDirectoryPicker → writeToFolder 必然抛错
   ok("P2.7 自动写盘失败回落 autosaveOn", S.autosaveOn===false, S.autosaveOn);
   ok("P2.8 自动写盘失败留痕并提示",
-     /自动写盘失败/.test(S.lines().join("\n")) && S.__logs.some(l=>/\[autosave\]/.test(l)), S.lines().join("|"));
+     /自动写盘失败/.test(S.lines().join("\n")) && S.__logs.some(l=>/\[autosave/.test(l)), S.lines().join("|"));
 }
 {
   /* B-19: 导出 md 转义用户输入 + 补 created 字段 + note 归一化与 place 同纪律 */

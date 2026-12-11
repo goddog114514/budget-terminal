@@ -310,7 +310,7 @@ function seed(opts){
   ok("DOC1 README 命令表含 set theme", /`set theme/.test(readme), "");
   ok("DOC2 README 命令表含 trend 图型", /trend/.test(readme), "");
   ok("DOC3 README 有 v0.2.0 更新记录", /### v0\.2\.0/.test(readme), "");
-  ok("DOC4 README 当前版本同步", /当前版本：\*\*v0\.2\.0\*\*/.test(readme), "");
+  ok("DOC4 README 当前版本同步", /当前版本：\*\*v0\.2\.1\*\*/.test(readme), "");
 }
 
 console.log("PASS " + pass + " / FAIL " + fails.length);

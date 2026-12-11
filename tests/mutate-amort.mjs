@@ -46,8 +46,8 @@ const MUTANTS = [
   /* 这一组还原"起始日期只精确到月"的老行为: 提交时把日期吸到该月 1 号。
      护栏是 M2.68/70b/70d —— 日期非法必须被拦下、精确到日的日期必须原样落库。 */
   ["m_amort_day_precision", "test5.mjs", "弹窗起始日期吸到每月 1 号(丢失用户选的日)",
-   ['  const picked = amortPickDate(document.getElementById("fa_date").value);\n  if(!picked){ alertModal("起始日期需为 YYYY-MM-DD 的合法日期（或留空 = 今天）"); return; }',
-    '  const picked = { date: (document.getElementById("fa_date").value||todayYMD()).slice(0,7)+"-01", blank:false };']],
+   ['  const picked = amortPickDate(document.getElementById("add_amort_date").value);\n  if(!picked){ alertModal("起始日期需为 YYYY-MM-DD 的合法日期（或留空 = 今天）"); return; }',
+    '  const picked = { date: (document.getElementById("add_amort_date").value||todayYMD()).slice(0,7)+"-01", blank:false };']],
   /* v0.09-rev.1 · H5: 双通道对称 + 弹窗 edit 分支 —— 把缺陷改回去必须让 test6 变红 */
   ["m_payfull_cmd", "test6.mjs", "抹掉 doPay 的 full 分支(全额投资又只剩鼠标)",
    ['  if((tokens[0]||"").toLowerCase()==="full"){ doPayFull(tokens.slice(1)); return; }\n', ""]],
@@ -215,11 +215,9 @@ const MUTANTS = [
   ["m_p2_budget_token", "test4.mjs", "config set budget 的非法第四 token 又被静默放过(改当期变成改全局)",
    ['    if(tokens.length>4 || (tokens[3] && !onlyNow)){', '    if(false){']],
   ["m_p2_save_diag", "test.mjs", "localStorage 写失败又只剩一次终端提示, 控制台不留痕",
-   ['    try{ console.warn("[save] localStorage 写入失败: "+(e&&e.message||e)); }catch(_e){}',
-    '    try{ }catch(_e){}']],
+   ['    errWarn("save", e);', '    void e;']],
   ["m_p2_autosave_fallback", "test.mjs", "自动写盘失败又不再回落 autosaveOn(UI 一直显示「开」)",
-   ['    /* P2 B-18: 自动写盘失败不再被吞 —— 留痕、回落 autosaveOn、UI 同步; localStorage 仍兜底 */\n    autosaveOn = false;',
-    '    /* P2 B-18: 自动写盘失败不再被吞 —— 留痕、回落 autosaveOn、UI 同步; localStorage 仍兜底 */']],
+   ['    autosaveOn = false;\n    refreshAutosaveUI();\n    errWarn("autosave·本地写盘", e);', '    refreshAutosaveUI();\n    errWarn("autosave·本地写盘", e);']],
   ["m_p2_md_escape", "test.mjs", "导出 md 又不转义用户输入(**、#、| 破坏报告结构)",
    ['  return String(s==null?"":s).replace(/([\\\\`*_\\[\\]#<>|~])/g, "\\\\$1");',
     '  return String(s==null?"":s);']],
@@ -446,6 +444,20 @@ const MUTANTS = [
    [`  const refs = (byCat || !(ref>0)) ? null : pts.map(p=>p.ref);`, `  const refs = null;`]],
   ["m_trend_redraw", "test17.mjs", "重画趋势线时不摘旧节点(窗口变化后两条折线叠在一起)",
    [`  try{ wrap.removeChild(wrap._trendSvg); }catch(e){`, `  try{ }catch(e){`]],
+
+  /* v0.2.1 · M4 弹窗骨架 / M6 错误策略 / M8 事务化 —— 新护栏同样要能被"改回去"证明有效 */
+  ["m_m4_skeleton", "test16.mjs", "弹窗遮罩退回按 ID 逐个列样式(新弹窗漏掉骨架)",
+   ['<div id="geoWrap" class="mwrap">', '<div id="geoWrap">']],
+  ["m_m4_btn_class", "test16.mjs", "按钮颜色退回按 ID 逐条定义(新按钮漏色 → 黑字看不见)",
+   ['<button id="add_ok" class="primary">', '<button id="add_ok">']],
+  ["m_m4_id_prefix", "test16.mjs", "控件 ID 退回 f_ 前缀(第 4 套命名, 新增弹窗照样各写一套)",
+   ['<input id="add_amt"', '<input id="f_amt"']],
+  ["m_m6_untagged", "test16.mjs", "catch 不再标档位(错误被吞得无声无息)",
+   ['  }catch(e){ /* E3 预期失败: 缓存损坏/被禁用 → 当没缓存 */ }', '  }catch(e){ }']],
+  ["m_m8_rollback", "test16.mjs", "mutate 抛错后不回滚(多步变更留下半更新账本)",
+   ['    state = JSON.parse(before);      // 快照本身就是合法 state, 直接整份替换(不再走归一化)\n', '']],
+  ["m_m8_swallow", "test16.mjs", "mutate 回滚后把异常吞掉(失败变成静默成功)",
+   ['    throw e;                         // 交给调用方播报(回滚不等于把错误吞掉)', '    return;']],
 ];
 
 const tmp = os.tmpdir();

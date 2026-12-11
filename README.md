@@ -936,7 +936,45 @@ set category reset                 # 全部清除（含静默标记）
 
 ## 版本与更新记录
 
-当前版本：**v0.2.0**（界面标题与 `config` 中也会显示）
+当前版本：**v0.2.1**（界面标题与 `config` 中也会显示）
+
+### v0.2.1
+
+**三处中档工程债收口：弹窗结构一套、错误策略三档、多步变更可回滚。行为与口径不变。**
+
+- **M4 · 弹窗骨架与控件 ID 规范**
+  - 现象：每个弹窗都在 CSS 里按 ID 逐个列选择器（9 个遮罩 + 9 个面板各列一遍）；新增弹窗极易漏一条，
+    漏掉颜色就会落到浏览器默认的黑字按钮上（历史上真发生过）。控件 ID 同时存在 `f_*` / `fa_*` / `fr_*` /
+    `b_*` / `d_*` / `btnSubmit` / `mTitle` 等几套写法，同一角色（主按钮）的颜色规则分散在十几处。
+  - 解决：骨架收成两个类 —— `.mwrap`（遮罩）+ `.mbox`（面板），加弹窗只挂两个类；
+    控件 ID 统一为 `#<名字>Modal` + `#<名字>_<字段>` / `#<名字>_ok` / `#<名字>_cancel`
+    （「记一笔」→ `add_*`、分摊面板 → `add_amort_*`、经常性支出 → `add_recur_*`、三个面板 → `add_panel_*`）；
+    按钮颜色只留四个语义类 `.mbtns button.primary / .danger / .accent / .ghost`，
+    按 ID 逐条设色的规则全部删除（`.mbtns button` 的绿字兜底保留）。
+  - 相关：弹窗 HTML/MX CSS、`bindModal`、`openAdd`/`openEdit`、`setWalletSelect`、`WALLET_SELECTS`、`MODAL_PANELS`。
+- **M6 · 错误策略统一为三档**
+  - 现象：35 处 `try/catch` 各行其是 —— 有的报终端、有的全静默、有的 `console.warn` 外面还套一层 `try/catch`；
+    同类失败在一处有痕迹、在另一处无声，出了事只能靠猜。
+  - 解决：明确三档并在每个 `catch` 原地标注 —— **E1 用户可见**（终端提示）、**E2 可降级**
+    （静默但留痕，统一走新的 `errWarn(tag, e)`）、**E3 预期失败**（完全静默 + 注释写明为什么可忽略）。
+    删掉 7 处 `try{console.warn(...)}catch(_e){}` 套娃；终端文案与留痕位置不变。
+  - 相关：`errWarn`、`save`、`scheduleFileWrite`、`doAutosaveToggle`、`persistDirHandle`、
+    `restoreLocalHandleQuiet`、`armAutoReconnect`、`geoWarnOnce`、`loadHistory`/`saveHistory`。
+- **M8 · 多步变更事务化**
+  - 现象：`mutate()` 只压快照、不回滚。导入备份时先写 settings、再写 records、再换钱包，
+    中途抛错就留下「设置已换、记录还是旧的」半更新账本（靠归一化兜着，但模式本身脆弱）。
+  - 解决：`mutate()` 变事务 —— `fn` 抛错则把 `state` 整份回滚到改前快照，异常**原样上抛**给
+    `runCommand` 播报；回滚不压撤销步、不清 redo、不置待提交（没落盘就没有"半成功"）。
+    `restoreFromText()` 的四处写入整体放进这次事务。
+  - 相关：`mutate`、`restoreFromText`、`runCommand`。
+- **顺带清理**：`index.html` 注释里残留的「vX.Y.Z / 新增于某版」标记清除 —— 注释只陈述当前规则（§5.4）。
+- **兼容性**：`localStorage` 键、备份 `app`/`version` 字段、记录字段、`amount` 语义、`r2`/`r6` 精度、
+  13:2 拆池比例**均未改**；本次只动 HTML 结构、CSS 选择器、`catch` 处理与 `mutate` 语义。
+- **验证**：`node tests/run-all.mjs` = **2030 条全绿**（test16 新增 24 条 M4/M6/M8 断言）；
+  `node tests/mutate-amort.mjs` = **166 组变异全部被抓住**（新增 6 组：骨架/按钮类/ID 前缀/档位标注/回滚/吞错）；
+  Edge 实测：预算弹窗六个按钮计算色分别为绿/青/绿/灰/灰/绿，「记一笔」主按钮绿、取消红，
+  分摊选项卡切换与预览文案正常，520 宽无横向溢出（`scrollWidth == clientWidth`）。
+
 
 ### v0.2.0
 
