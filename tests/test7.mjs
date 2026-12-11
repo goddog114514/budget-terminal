@@ -52,8 +52,8 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
   eq("CH1.8 别名 charts 的参数补全与 chart 一致",
      S.argCandidates("charts", 1, ["charts"], ""), cands);
   eq("CH1.9 第二槽位仍给候选(顺序自由)", S.argCandidates("chart", 2, ["chart","week"], ""), cands);
-  eq("CH1.10 版本号已升到 v0.1.4", S.APP_VERSION, "v0.1.4");
-  ok("CH1.11 README 当前版本同步", /当前版本：\*\*v0\.1\.4\*\*/.test(readme), "");
+  eq("CH1.10 版本号已升到 v0.2.0", S.APP_VERSION, "v0.2.0");
+  ok("CH1.11 README 当前版本同步", /当前版本：\*\*v0\.2\.0\*\*/.test(readme), "");
   ok("CH1.12 README 命令表含 chart", /`chart \[/.test(readme), "");
   /* 工具栏(v0.0.10 同版迭代): 周期/日/周总结 + 图表总结 四个入口合成一个 */
   ok("CH1.13 旧的四个总结按钮与图表下拉已移除",
@@ -76,11 +76,11 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
 {
   const S = loadApp(); S.boot();
   const P = S.parseChartArgs;
-  eq("CH2.1 无参数 = 当前周期 + 双图", P([]), {kind:"",type:"both",cat:null,ref:null,bad:null});
-  eq("CH2.2 week + pie 顺序无关", P(["pie","week"]), {kind:"week",type:"pie",cat:null,ref:null,bad:null});
-  eq("CH2.3 period 归一成默认窗口", P(["周期","柱状图"]), {kind:"",type:"bar",cat:null,ref:null,bad:null});
-  eq("CH2.4 类别 + 图型 + 月份", P(["both","餐饮","@2027-07"]), {kind:"month",type:"both",cat:"餐饮",ref:"2027-07",bad:null});
-  eq("CH2.5 中文关键字也识别", P(["周","饼图"]), {kind:"周",type:"pie",cat:null,ref:null,bad:null});
+  eq("CH2.1 无参数 = 当前周期 + 双图", P([]), {kind:"",type:"both",cat:null,ref:null,bad:null,overlay:false});
+  eq("CH2.2 week + pie 顺序无关", P(["pie","week"]), {kind:"week",type:"pie",cat:null,ref:null,bad:null,overlay:false});
+  eq("CH2.3 period 归一成默认窗口", P(["周期","柱状图"]), {kind:"",type:"bar",cat:null,ref:null,bad:null,overlay:false});
+  eq("CH2.4 类别 + 图型 + 月份", P(["both","餐饮","@2027-07"]), {kind:"month",type:"both",cat:"餐饮",ref:"2027-07",bad:null,overlay:false});
+  eq("CH2.5 中文关键字也识别", P(["周","饼图"]), {kind:"周",type:"pie",cat:null,ref:null,bad:null,overlay:false});
   ok("CH2.6 两个窗口关键字被拒", !!P(["day","week"]).bad, JSON.stringify(P(["day","week"])));
   ok("CH2.7 非法 @参数被拒(不静默忽略)", !!P(["@bogus"]).bad, JSON.stringify(P(["@bogus"])));
   ok("CH2.8 两个类别被拒", !!P(["餐饮","交通"]).bad, JSON.stringify(P(["餐饮","交通"])));
@@ -303,7 +303,7 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
   const rc = S.argCandidates("report", 1, ["report"], "");
   for(const w of ["day","week","period","month"]) ok("CH9.7 补全含 "+w, rc.includes(w), rc.join(","));
   ok("CH9.8 report 补全不含图型(固定双图)", !rc.includes("bar") && !rc.includes("pie") && !rc.includes("both"), rc.join(","));
-  eq("CH9.9 版本号升到 v0.1.4", S.APP_VERSION, "v0.1.4");
+  eq("CH9.9 版本号升到 v0.2.0", S.APP_VERSION, "v0.2.0");
 
   /* 一次输出必须同时含总结表 / 柱状图 / 饼图 / 自动分析 / 结论 */
   const txt = runChart(S, "report week");
@@ -397,13 +397,13 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
   const openIds = ()=> S.DD_IDS.concat(S.MODAL_IDS)
     .filter(id=> d.getElementById(id).classList.contains("open"));
 
-  eq("CH10.1 下拉/弹窗清单齐全(3 + 7; v0.1.0 起「配置 ▾」「地点 ▾」已移除, 配置在设置页)", [S.DD_IDS.length, S.MODAL_IDS.length], [3,7]);
+  eq("CH10.1 下拉/弹窗清单齐全(4 + 9; v0.2.0 新增「导入 ▾」+ 粘贴/确认弹窗)", [S.DD_IDS.length, S.MODAL_IDS.length], [4,9]);
   /* v0.0.14: 两个「导出」按钮并成「导出 ▾」下拉 —— 必须仍在 DD_IDS 里(浮层互斥/点空白收起都靠它),
      且子项仍各自回灌 export 命令; 点击 data-cmd 后必须收起**全部**下拉(不再硬编码四个)。 */
   ok("CH10.1a 「导出 ▾」下拉在 DD_IDS 单一清单里", S.DD_IDS.includes("exportDd"), S.DD_IDS.join(","));
   ok("CH10.1b 两个导出子项在同一个下拉菜单里(且不再有并排的独立按钮)",
      /<span class="dd" id="exportDd">[\s\S]*?data-cmd="export md"[\s\S]*?data-cmd="export txt"[\s\S]*?<\/div>/.test(html)
-     && (html.match(/data-cmd="export (md|txt)"/g)||[]).length===2, "");
+     && (html.match(/data-cmd="export (md|txt|csv)"/g)||[]).length===3, "");
   ok("CH10.1c 点 data-cmd 按钮收起全部下拉(closeAllDd, 不再硬编码四个)",
      /const c=b\.dataset\.cmd;[\s\S]{0,220}closeAllDd\(\);/.test(jsCode)
      && !/closeDd\("listDd"\); closeDd\("reportDd"\)/.test(jsCode), "");

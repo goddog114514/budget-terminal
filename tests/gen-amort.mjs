@@ -18,7 +18,7 @@ window.addEventListener("load",()=>{
   run("list");                                   // 行里应出现 [总3600.00 ÷ 365天]
 
   /* 走真实 UI: 工具栏按钮 → 选项卡点击 → 真实 input 事件 → 实时预览 */
-  document.querySelector('nav.toolbar button[data-cmd="open-add"]').click();
+  document.querySelector('nav.toolbar button[data-action="open-add"]').click();
   const tab = document.querySelector('#modal .mtabs .mtab[data-mtab="amort"]');
   tab.click();
   const set=(id,v)=>{ const el=document.getElementById(id); el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); };

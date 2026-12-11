@@ -68,7 +68,7 @@ window.addEventListener("load",()=>{
   const grab=(c)=>{
     term.innerHTML="";
     run(c);
-    return [...term.querySelectorAll("div.l")].filter(el=>!el.querySelector(".prompt")).map(el=>el.textContent).join("\\n");
+    return [...term.querySelectorAll("div.l")].filter(el=>!el.querySelector(".ps1")).map(el=>el.textContent).join("\\n");
   };
   /* 从某一行里取值(严格只匹配含 marker 的那一行, 避免误命中回显) */
   const lineVal=(s, marker, re)=>{

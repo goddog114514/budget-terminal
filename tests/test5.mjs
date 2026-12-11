@@ -25,7 +25,7 @@ const IDS = ["1","2"];
 
 /* ---------- 2. update: 类别从金额位挪回类别位(修复前 slot 2/3 错位) ---------- */
 {
-  eq("M2.5 update(id 位) 提示记录 id", cand("update "), IDS);
+  eq("M2.5 update(id 位) 提示记录 id(外加批量改类别的 cat)", cand("update "), ["cat", ...IDS]);
   eq("M2.6 update 1 (金额位) 不提示", cand("update 1 "), []);
   ok("M2.7 update 1 60 (类别位) 提示类别", CAT.every(c=>has(cand("update 1 60 "), c)));
   eq("M2.8 update 1 60 餐 (类别位前缀) 只剩 餐饮", cand("update 1 60 餐"), ["餐饮"]);
@@ -40,7 +40,7 @@ const IDS = ["1","2"];
   eq("M2.13 pay(id 位) 提示 id", cand("pay "), IDS);
   eq("M2.14 pay 1 (kind 位) 提示四种", cand("pay 1 "), ["mm","idx","all","none"]);
   eq("M2.15 pay 1 all (多余槽位) 不提示", cand("pay 1 all "), []);
-  eq("M2.16 export(md/txt 位) ", cand("export "), ["md","txt"]);
+  eq("M2.16 export(md/txt/csv 位) ", cand("export "), ["md","txt","csv"]);
   eq("M2.17 export md (多余槽位) 不提示", cand("export md "), []);
 }
 
@@ -50,7 +50,7 @@ const IDS = ["1","2"];
   ok("M2.19 add @2027-08-18 50 (类别位) 提示类别", CAT.every(c=>has(cand("add @2027-08-18 50 "), c)));
   ok("M2.20 add 50 @2027-08-18 (类别位) 提示类别", CAT.every(c=>has(cand("add 50 @2027-08-18 "), c)));
   eq("M2.21 add 50 餐饮 @2027-08-18 (备注位) 不提示", cand("add 50 餐饮 @2027-08-18 "), []);
-  eq("M2.22 update @日期 在末尾时 id 位仍正确", cand("update "), IDS);
+  eq("M2.22 update @日期 在末尾时 id 位仍正确", cand("update "), ["cat", ...IDS]);
   ok("M2.23 update 1 @2027-01-01 60 (类别位) 提示类别", CAT.every(c=>has(cand("update 1 @2027-01-01 60 "), c)));
 }
 
@@ -78,7 +78,7 @@ const IDS = ["1","2"];
   for(const c of ["help ","cls ","undo ","redo ","assets ","forecast ","assets 10 ","nosuchcmd "]){
     eq("M2.34 " + c.trim() + " 无参数候选", cand(c), []);
   }
-  eq("M2.35 budget 子命令", cand("budget "), ["set","default","reset","off"]);
+  eq("M2.35 budget 子命令(含逐期明细 log)", cand("budget "), ["set","default","reset","off","log"]);
   eq("M2.36 budget set 金额", cand("budget set "), ["800","1000","1200","1500","2000"]);
   eq("M2.37 set 子命令", cand("set ").slice(0,3), ["budget","daily","invest"]);
   eq("M2.38 set rate 的取值", cand("set rate "), ["money","index"]);

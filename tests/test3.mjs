@@ -152,6 +152,19 @@ function eq(name, a, b){ ok(name, JSON.stringify(a)===JSON.stringify(b), "got " 
   ok("D6 保留的 row() 只是 kvRow 的别名", (jsCode.match(/const row=\(k,v,c\)=>kvRow\(/g)||[]).length === 2);
 }
 
+/* ---------- 6.5 L3: 提示符只有一套写法(页脚与命令回显共用 buildPrompt) ---------- */
+{
+  const S = loadApp(); S.boot();
+  const footer = S.__doc.getElementById("ps1");
+  eq("L3.1 页脚提示符与回显同文", footer.textContent, "user@budget:~$ ");
+  ok("L3.2 页脚提示符含 .pwd 分片", footer.children.some(c=>c.className === "pwd"));
+  S.clearTerm(); S.runCommand("help");
+  const echo = S.term.children[0];
+  ok("L3.3 命令回显带同一个提示符", !!echo && echo.children[0] && echo.children[0].textContent === "user@budget:~$ ");
+  ok("L3.4 回显提示符也含 .pwd 分片", !!(echo && echo.children[0]) && echo.children[0].children.some(c=>c.className === "pwd"));
+  eq("L3.5 源码里没有第二份 user@budget 字面量", (jsCode.match(/user@budget/g)||[]).length, 0);
+}
+
 /* ---------- 8. v0.0.11 统一视觉: 标题 / 比例条 / 堆叠条 / 类别行 / 迷你柱 ----------
    这四类图形块是 budget / forecast / assets / summary / config 与图表共用的视觉语言,
    断言只看"结构 + 比例", 不看像素(像素要靠 tests/gen-chart.mjs 的浏览器探针)。 */

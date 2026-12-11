@@ -17,16 +17,16 @@
 
 | 严重度 | 条目 | 已修 | 部分 | 未修 |
 | --- | --- | --- | --- | --- |
-| 🔴 高（正确性 / 结构性） | 5（H1–H5） | **3** | 0 | 2 |
-| 🟡 中（一致性 / 可维护性） | 8（M1–M8） | **2** | 0 | 6 |
-| ⚪ 低（清理类） | 8（L1–L8） | **3** | 2 | 3 |
-| **合计** | **21** | **8** | **2** | **11** |
+| 🔴 高（正确性 / 结构性） | 5（H1–H5） | **5** | 0 | 0 |
+| 🟡 中（一致性 / 可维护性） | 8（M1–M8） | **5**（M1·M2·M3·M5·M7） | 0 | 3（M4·M6·M8） |
+| ⚪ 低（清理类） | 8（L1–L8） | **5** | 1 | 2 |
+| **合计** | **21** | **15** | **1** | **5** |
 
 **一句话结论**：这不是"架构混乱"的项目，而是"**约定正确、执行时被横向重复侵蚀**"的项目 ——
 21 条里有 6 条同源于**缺少三层抽象**：颜色令牌（H1）、表格渲染器（H2）、命令登记表（M1/M2）、状态提交点（H4）—— 这四类抽象现已全部建成（H4 见 v0.09-rev.2）。
 这批抽象建好之后，剩下的条目多数是"把已有重复也挂到同一套抽象上"。
 
-已修条目的版本归属：`v0.0.9`（**H4 + H5**）、`v0.0.5`（P1 重构 / M1 / M2）、`v0.0.4`（L5 部分）。
+已修条目的版本归属：`v0.2.0`（**M3 + M5 + M7**）、`v0.0.12`（H3）、`v0.0.9`（**H4 + H5**）、`v0.0.5`（P1 重构 / M1 / M2 / L1 / L2 / L6 / L8）、`v0.0.4`（L5 部分）。
 v0.0.6 的新增代码（分摊成本）**没有引入新的重复**，反而新加了两个单一数据源；
 **v0.0.7 修掉了它遗留的窗口口径缺陷**（同一笔钱在五处统计里各算一份/漏算），
 并把五处收口成 `collectWindow()` 一套（见 §10.1）。
@@ -92,18 +92,20 @@ localStorage[budget_term_v1]  ⇄  budget_term_backup.json（FSA，带 {app,vers
 **设计基准（判断"统一"的标尺）**：单文件、零依赖、命令行 + 按钮双通道、单一可变 `state` + 纯派生计算、
 所有用户数据走 `textContent`（无注入）、中文注释 + 英文标识符。
 
-### 1.4 命令表（49 个名字 = 23 主名 + 26 别名；设置入口在 config 下）
+### 1.4 命令表（50 个名字 = 24 主名 + 26 别名；设置入口在 config 下）
 
 由代码里的 `COMMANDS` 登记表派生 —— 改命令请改登记表，别在别处抄（M1）。
 
 ```
 help(?) (h)      查看帮助                     set            周期/投资/阈值等设置(见下)
 budget           当期预算进度                  forecast(burn)(predict)  燃尽预测
+budget log [N|all]  逐期发放/消费/占用/结转明细(v0.2.0)
 add(a)           记一笔                        amort(amortize) 分摊成本(总价/天数/类别)
 recur(repeat)    经常性支出(持续/频率/分摊)    config set period|periodstart|periodend  周期设置
 wallet(acct)     钱包(付款账户)                config set monthstart <1-28>  按月模式每期起始日
 list(ls)         消费列表(类别/@日期/@period)   search(find)   查找(类别/#编号/金额/@日期)
-del(rm)(delete)  删除                          update(edit)   修改/改地点(#-)
+del(rm)(delete)  删除(支持 3 5-8 多选)         update(edit)   修改/改地点(#-)
+update cat <旧> <新>  批量改类别(v0.2.0)        import        批量粘贴导入(CSV/TSV, v0.2.0)
 pay(invest)      标记已投                      place(where)   手动设置/清除地点
 config set geo auto|manual  地点模式          config set geokey <Key>  腾讯地图 Key
 config set invest <比例%>  配置投资比例       config set budget <金额> [now]  配置预算(now=仅当期)
@@ -111,7 +113,7 @@ config set period <N天>    配置周期(滚动)     config set period natural  
 config set period <起> <止>  配置周期(起止日,  天数自动算)
 config set periodstart <日期>  周期起点(锚点)  config set periodend <日期>  本期截止日(天数自动算)
 summary(sum)     总结(day/week/month/cat/类别)  chart(charts)(viz)  图表总结(柱状图/饼图 + 分析)
-report(overview) 总结与图表(合并入口)          export         导出 md|txt
+report(overview) 总结与图表(合并入口)          export         导出 md|txt|csv(明细)
 assets(asset)(networth)  资产看板              undo(u)        撤销
 redo             重做                          config(settings)(thresholds)(alerts)  查看配置
 cls(clear)       清屏
@@ -275,14 +277,15 @@ set 子命令: daily | monthstart | weekstart | alert | rate | category
 | 修复 | 改为**语义槽位** `arg` = 已输入的"值参数"个数（命令名与 `@日期` 都不计入），全命令共用；正在输 `@` 时只给有意义候选（仅 `list` 有 `@today/@period/@month`）。见 `argCandidates`(L2406) |
 | 实测（真实浏览器 + 真实按键） | `update 1 60 餐`+Tab → `update 1 60 餐饮`；`update 1 餐`+Tab → 不动；`add 50 餐`+Tab → `add 50 餐饮`；`a 50 交`+Tab → `a 50 交通`；`add @2027-08-18 50 餐`+Tab → `…50 餐饮`；`list @t`+Tab → `list @today` |
 
-### M3 · 数字解析 4 套，校验强度不一致 —— ⬜ 未修
+### M3 · 数字解析 4 套，校验强度不一致 —— ✅ 已修（v0.2.0）
 
 | 项 | 内容 |
 | --- | --- |
 | 证据 | `numeric()`（严格正则，16 处）、`parseFloat`（`set alert`、`input2num`）、`input2num`（弹窗，去逗号，5 处）、`Number()`（归一化，4 处） |
 | 影响 | 同一输入在不同入口命运不同：`set budget 1e3` 被 `numeric` 拒，弹窗/归一化路径却接受；`set alert 8e2` 被 `parseFloat` 收成 800 再被范围过滤 |
-| 建议 | 统一为 `parseAmount()`（金额：>0、最多两位小数）与 `parsePercent()`（0~100）两个入口，弹窗与命令共用 |
-| 风险 | 低-中（要逐个替换并补边界断言） |
+| 修复（v0.2.0） | 新增 `parsePercent()` / `parseIntIn()`，`parseAmount()` 接受千分位；`set alert` / `set rate` / 比例命令 / 全部弹窗金额·天数·比例改用这三个入口，`input2num` 与 `parseFloat` 调用点清零（归一化里的 `Number()` 属"容错读旧数据"，保留） |
+| 现状 | 用户输入只有一套口径：`1,200` 在命令与弹窗都能用，`8e2` / `0.001` 在两处都被拒 |
+| 风险 | 低（已补 test16 M3.1–M3.13 与 `m_parse_comma`） |
 
 ### M4 · 弹窗 ID 命名 3 套，CSS 因之重复 —— ⬜ 未修
 
@@ -293,13 +296,14 @@ set 子命令: daily | monthstart | weekstart | alert | rate | category
 | 建议 | 统一 `#<name>Modal` + `#<name>_ok/_cancel/_save`，按钮颜色收敛为 `.mbtns button.primary/.danger/.ghost` 三个类 |
 | 风险 | 低（纯 HTML/CSS + `bindModal` 选择器） |
 
-### M5 · 工具栏把"命令"与"伪动作"塞进同一个 `data-cmd` —— ⬜ 未修
+### M5 · 工具栏把"命令"与"伪动作"塞进同一个 `data-cmd` —— ✅ 已修（v0.2.0）
 
 | 项 | 内容 |
 | --- | --- |
 | 证据 | 17 处 `data-cmd`：`budget/summary day/export md/cls…` 是真命令，`open-add/open-budget/backup-download/restore-file/autosave-dir` 是纯 UI 动作，`bindToolbar` 用 if 链逐个特判 |
-| 建议 | 拆成 `data-cmd`（回灌命令）与 `data-action`（本地动作）两类，`bindToolbar` 分两个分支处理 |
-| 风险 | 低 |
+| 修复（v0.2.0） | UI 动作改用 `data-action`（open-add / backup-download / restore-file / open-paste / autosave-dir），真命令保留 `data-cmd`；`bindToolbar` 先处理 action 再回灌 cmd |
+| 现状 | 新增按钮不必再往 if 链里塞特判；`data-cmd` 里只剩能真正 `runCommand` 的字符串 |
+| 风险 | 低（test16 M5.1–M5.6 守着） |
 
 ### M6 · 24 个 catch 的错误策略不统一 —— ⬜ 未修
 
@@ -309,13 +313,14 @@ set 子命令: daily | monthstart | weekstart | alert | rate | category
 | 建议 | 明确三档策略并写进注释：**用户可见**（终端提示）、**可降级**（静默但记 `console.warn`）、**预期失败**（静默 + 注释说明） |
 | 风险 | 低 |
 
-### M7 · "版本"一词 3 种含义 —— ⬜ 未修
+### M7 · "版本"一词 3 种含义 —— ✅ 已修（v0.2.0）
 
 | 项 | 内容 |
 | --- | --- |
 | 证据 | `APP_VERSION`（应用版本，界面/config 显示）、`serializeState().version:2`（备份**格式**版本）、git tag；`restoreFromText` 校验了 `app` 字段却**完全不校验 `version`**（新旧格式被同等对待） |
-| 建议 | 改名为 `APP_VERSION` / `BACKUP_FORMAT`；导入时对 `BACKUP_FORMAT > 当前` 给出明确提示（"备份来自更新的版本"） |
-| 风险 | 低，但涉及备份兼容性语义，建议与 v0.0.5 之后的版本一起做 |
+| 修复（v0.2.0） | 新增 `BACKUP_FORMAT = 2` 并由 `serializeState()` 写入；`assertBackupFormat()` 对"格式比本应用新"的备份直接拒绝并说明；无 `version` 的旧备份按 v1 兼容 |
+| 现状 | `APP_VERSION`（应用）与 `BACKUP_FORMAT`（数据格式）彻底分开；导入预览里也显示格式版本 |
+| 风险 | 低（test16 RP10–RP13、`m_restore_version`） |
 
 ### M8 · 多步变更无原子性 —— ⬜ 未修
 
@@ -333,7 +338,7 @@ set 子命令: daily | monthstart | weekstart | alert | rate | category
 | --- | --- | --- | --- |
 | **L1** | 死函数/死参数：`boxLines`、`hr`、`tableRow`、`periodSpend`、`catNameOfRecord`、`recordMoneyInv`、`recordHistory`、常量 `INVEST_SHARE`、`printSummaryReport` 的 `budgetRef` 形参（4 处传参、函数体内从未读取）、`buildReportText` 里 `md? money : money` 恒等三元 | 定义后全文件无调用 | ✅ **已删**（v0.0.5 · P1） |
 | **L2** | 死 CSS：`.line0~.line5`、`.lvl-0~.lvl-4`、`table.kv`、`.tag`、`.bar-track`、`.bar-fill`、`.error` | 无任何 JS 生成这些类名 | ✅ **已删**（v0.0.5 · P1） |
-| **L3** | 重复表达：`row()` 助手两份逐字节相同 → 已合并；**提示符用两种写法表达同一件事**（footer 用 `<b>user</b>@<span class="pwd">budget</span>:~$` 分片，`echoCommand`(L2061) 用整串 `"user@budget:~$ "`） | `user@budget` 字面量 1 处 + footer 分片 1 处 | 🟨 部分（`row()` 已合并；提示符未统一） |
+| **L3** | 重复表达：`row()` 助手两份逐字节相同 → 已合并；**提示符用两种写法表达同一件事**（footer 分片，`echoCommand` 整串） | 修复前 `user@budget` 字面量 1 处 + footer 分片 1 处 | ✅ **已修**（v0.2.0：`PROMPT_*` 常量 + `buildPrompt()` / `mkPromptSpan()`，页脚与回显共用；`.prompt` 死 CSS 移除） |
 | **L4** | 记录字段 `created` **只写不读**（`normalizeRecords` L504/509、`makeRecord` L1499 写入，无任何展示或计算使用） | 3 处 | ⬜ 未修（要么在 `list`/导出里显示，要么删字段） |
 | **L5** | `state.seq` 与记录 id 只靠约定 | v0.0.4 已统一为 `seq = max(备份 seq, 记录最大 id)` + 重复/缺失 id 自动顺延 | 🟨 部分（仍无显式 id 分配器） |
 | **L6** | 仓库形态：新增的 `release-notes/` 是首个未提交子目录，规范未定 | `git status` → `?? release-notes/` | ✅ **已纳入仓库**（`release-notes/v0.0.4.md` 随 v0.0.5 补交；回归装置同时移入 `tests/`，见 §7） |
@@ -371,15 +376,15 @@ v0.0.5 已把它整体移入仓库并相对化：
 
 ```
 tests/
-  run-all.mjs        全量入口：顺序跑 14 个套件 + 按 §7.2 基线校验断言数（护栏被删/改期望值也会红）
+  run-all.mjs        全量入口：顺序跑 16 个套件 + 按 §7.2 基线校验断言数（护栏被删/改期望值也会红）
   env.mjs            路径解析单一入口（仓库根 / index.html / README / 夹具）
   dom.mjs            极简 DOM stub（元素/classList/style/事件/localStorage）
   app.mjs            加载 index.html 内联脚本并暴露内部符号 loadApp({seedStorage, storageQuota, now, navigator, TMap})
                      （v0.0.12 起可注入浏览器定位与腾讯地图 SDK 桩, 测试全程不发网络请求）
   test.mjs   152 条  账本/周期/结转/投资池/导入导出/持久化/撤销重做 + **分摊成本 amort**(T28) + **分摊窗口口径**(T29) + **P2 导入提示/持久化诊断/导出转义**
   test2.mjs   59 条  端到端命令流/弹窗/备份数据冒烟/阈值与红绿黄圆点 + v0.0.14 首屏自动输出预算/工具栏不再留「预算进度」按钮
-  test3.mjs  123 条  P1 护栏（颜色令牌一致、kvRow、自适应列宽、死代码已删、响应式 CSS）+ v0.0.11 统一视觉组件 + v0.0.12 自定义类别独立色板
-  test4.mjs  125 条  M1 护栏（COMMANDS ↔ dispatch ↔ help ↔ 补全 ↔ README ↔ 架构文件 §1.4 双向校验 + P0 比例/金额边界 + P2 config 第四 token/help 与补全暴露）
+  test3.mjs  128 条  P1 护栏（颜色令牌一致、kvRow、自适应列宽、死代码已删、响应式 CSS）+ v0.0.11 统一视觉组件 + v0.0.12 自定义类别独立色板 + **L3 提示符单一实现**
+  test4.mjs  128 条  M1 护栏（COMMANDS ↔ dispatch ↔ help ↔ 补全 ↔ README ↔ 架构文件 §1.4 双向校验 + P0 比例/金额边界 + P2 config 第四 token/help 与补全暴露）
   test5.mjs   92 条  M2 护栏（语义槽位、@日期位置无关、ghost 预览）+ amort 补全与双选项卡（含 P0 分摊预览口径；`config` 不再整体返回空）
   test6.mjs   59 条  **H5 护栏**（pay full 命令 / config 按钮 / 弹窗 edit 分支可达；双通道等价；程序化入口统一提交）
   test7.mjs  241 条  **v0.0.10 图表总结 + 合并入口护栏**（四窗口/三图型/桶金额恒等式/分摊口径/预算口径/分析与结论/空数据/双通道/日期弹窗复用/规范自检 + 同版浮层互斥 CH10 + v0.0.13 预算行按窗口覆盖的各期合计 CH11）
@@ -388,10 +393,12 @@ tests/
   test9.mjs   73 条  **v0.0.13 查找护栏**（关键词 类别/备注/地点 + #编号 + 金额 等值/比较/区间/分摊总价 + 日期窗口 + 多条件 AND + 非法条件/无结果 + 合计口径 + 结果行与 list 同构 + 行内按钮 + 工具栏搜索框双通道 + 日期解析共用）
   test13.mjs  50 条  **持久化容量护栏**（localStorage 配额写满 QuotaExceededError 时 .json 仍全量落盘 / 落盘源是内存 state 而非 localStorage 副本 / 每次全量快照非增量 / 自动写盘关闭的风险路径 / 最大可记账条数换算）
   test11.mjs  70 条  **v0.0.15 周期设置护栏**（config set period|periodstart|periodend 三种写法/边界(不含今天·1 天·>366 天·非法日期)/旧写法兼容/设置页「周期持续时间」卡(= `periodModal` 面板)天数自动同步与校验不落库/补全/归一化放宽到 366/README 同步）
-  test14.mjs 220 条  **v0.1.0 三页外壳 + 钱包 + 设置页护栏**（钱包归一化/迁移/备份往返/命令族/付款口径=总价且截至今天/\$钱包 位置无关/弹窗下拉/三页切换/终端回显/钱包页内联表单/设置页"同一份面板 DOM 挂载"与"数据没变不回填"/月起始日收进 config/日期校验）
+  test14.mjs 269 条  **v0.1.0 三页外壳 + 钱包 + 设置页护栏**（钱包归一化/迁移/备份往返/命令族/付款口径=总价且截至今天/\$钱包 位置无关/弹窗下拉/三页切换/终端回显/钱包页内联表单/设置页"同一份面板 DOM 挂载"与"数据没变不回填"/月起始日收进 config/日期校验）
+  test15.mjs  94 条  **v0.1.3 仅记账模式护栏**（budget=0 语义/归一化/四个入口/应投停用且历史不清零/顶栏与理财条/记账版输出/设置页与弹窗）
+  test16.mjs 100 条  **v0.2.0 护栏**（budget log 逐期明细/CSV 导出/批量粘贴导入/导入预览/批量 del·update cat/历史持久化/M3·M5·M7/L3）
   test12.mjs  65 条  **v0.0.15 经常性支出 recur 护栏**（持续×频率(日/周/周期/月)/月末夹取不漂移/分摊与单日回落/500 笔上限/一次撤销/统计口径(list·search·summary·窗口)/持久化/「记一笔」第三选项卡预览与回灌命令/编辑模式不回退）
-  mutate-amort.mjs   **变异测试**: 137 组"把缺陷改回去" → 期望对应断言变红
-                     （amort 9 + H5 6 + H4 4 + 图表 5 + 合并入口 5 + 视觉 4 + 地点 13 + P0 6 + 浮层互斥 2 + P1 14 + P2 8 + 查找 6 + 预算行口径 5 + 类别余额 15 + 周期设置 4 + 经常性支出 4 + 持久化容量 3 + 钱包/三页 8 + 转账 6 + 负可用差值 1）
+  mutate-amort.mjs   **变异测试**: 150 组"把缺陷改回去" → 期望对应断言变红
+                     （amort 9 + H5 6 + H4 4 + 图表 5 + 合并入口 5 + 视觉 4 + 地点 13 + P0 6 + 浮层互斥 2 + P1 14 + P2 8 + 查找 6 + 预算行口径 5 + 类别余额 15 + 周期设置 4 + 经常性支出 4 + 持久化容量 3 + 钱包/三页 8 + 转账 6 + 负可用差值 1 + 仅记账模式 6 + v0.2.0 8）
   gen-clean/gen-help/gen-probe/gen-tab/gen-amort/gen-window/gen-h5/gen-chart.mjs   浏览器验证用页面生成器（默认输出到系统临时目录；
                                                     gen-window / gen-chart 自带 Date 桩把时钟钉在 2027-08-30，见 §7.3）
   fixtures/user_backup.json                  **全合成**账本夹具（不含任何真实账目）
@@ -646,12 +653,12 @@ v0.0.6 起把这套做法写成了脚本 `tests/mutate-amort.mjs`（一次跑全
 | 断言总数 | 353 | **415** | **455** | **455** | **498** | **718** | v0.0.11 相对 v0.0.10 +19：`test3.mjs` §8 统一视觉（标题/比例条/堆叠条/类别行/迷你柱）；v0.0.10 曾相对 v0.0.9 +201（`test7.mjs` 196 条 + `test4.mjs` 5 条） |
 | 变异测试组数 | 7 | 13 | **16** | **16** | **26** | **35** | v0.0.10 新增 9 组（图表 4 组 + 合并入口 4 组：`m_report_summary` / `m_report_both` / `m_report_date_modal` / `m_report_date_window`），全部被抓住 |
 
-> **v0.1.3 当前权威基线（含「仅记账模式」）**：`run-all.mjs` 的 `SUITES` = **1752 条全绿**（152/59/123/127/92/59/241/163/73/127/70/65/50/257/94），
-> `mutate-amort.mjs` **137 组变异全部被抓住**（13 组地点 + 6 组 P0 + 2 组浮层互斥 + 14 组 P1 + 8 组 P2 + 6 组查找 + 5 组预算行口径 + 15 组类别余额 + 2 组导出下拉 + 4 组周期设置 + 4 组经常性支出 + 3 组持久化容量 + 8 组钱包/三页 + 6 组钱包间转账 + 1 组负可用差值 + **6 组仅记账模式**）。上表是各版历史快照，
-> 历史时点：840/42 → 871/51 → 896/55 → 948/69 → 971/77 → 1046/83 → 1078/88 → 1182/101 → 1209/103 → 1212/105 → 1282/109 → 1399/116 → 1621/124 → 1654/130 → 1658/131 → **1752/137**；一切数字以 `run-all.mjs` / `mutate-amort.mjs` 的实际输出为准。
+> **v0.2.0 当前权威基线**：`run-all.mjs` 的 `SUITES` = **1870 条全绿**（152/59/128/128/92/59/241/163/73/127/70/65/50/269/94/100），
+> `mutate-amort.mjs` **150 组变异全部被抓住**（13 组地点 + 6 组 P0 + 2 组浮层互斥 + 14 组 P1 + 8 组 P2 + 6 组查找 + 5 组预算行口径 + 15 组类别余额 + 2 组导出下拉 + 4 组周期设置 + 4 组经常性支出 + 3 组持久化容量 + 8 组钱包/三页 + 6 组钱包间转账 + 1 组负可用差值 + 6 组仅记账模式 + **8 组 v0.2.0**）。上表是各版历史快照，
+> 历史时点：840/42 → 871/51 → 896/55 → 948/69 → 971/77 → 1046/83 → 1078/88 → 1182/101 → 1209/103 → 1212/105 → 1282/109 → 1399/116 → 1621/124 → 1654/130 → 1658/131 → 1752/137 → 1764/142 → **1870/150**；一切数字以 `run-all.mjs` / `mutate-amort.mjs` 的实际输出为准。
 >
-> v0.1.3 时点：`index.html` 行数随仅记账分支增长（以实际文件为准）、`COLOR.*` 597 处 / JS 颜色字面量 23 处（全在 `COLOR` 默认值与两套类别色板里）、`innerHTML` 14 处（全为清空）、
-> 断言 1752 条 / 15 套件、变异 137 组、命令仍是 **49 个名字**（23 主名 + 26 别名；`budget off` 是子命令，不新增主名/别名）。
+> v0.2.0 时点：`index.html` 8117 行、`COLOR.*` 609 处、`innerHTML` 仍全为清空、断言 1870 条 / 16 套件、变异 150 组、
+> 命令 **50 个名字**（24 主名 + 26 别名；`budget log` / `update cat` / `export csv` 是子用法，只有 `import` 新增主名）。
 
 ### 8.1 测试装置自身的量化（增删护栏时同步这里与 `run-all.mjs` 的基线表）
 
@@ -659,7 +666,7 @@ v0.0.6 起把这套做法写成了脚本 `tests/mutate-amort.mjs`（一次跑全
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `test.mjs` | 78 | 110 | **138** | 138 | 138 | 152 | **152** | 账本/周期/结转/投资池/导入导出/持久化/撤销重做 + `amort`(T28) + 分摊窗口口径(T29) + P2 导入/持久化/导出（+14） |
 | `test2.mjs` | 55 | 55 | 55 | 55 | 55 | 55 | **55** | 端到端命令流/弹窗/备份冒烟/阈值与圆点 |
-| `test3.mjs` | 84 | 84 | **85** | 85 | 114 | 123 | **123** | P1 护栏：颜色令牌/`kvRow`/自适应列宽/死代码/响应式 + 统一视觉组件 + v0.0.12 自定义类别色板（+9） |
+| `test3.mjs` | 84 | 84 | **85** | 85 | 114 | 123 | **128** | P1 护栏：颜色令牌/`kvRow`/自适应列宽/死代码/响应式 + 统一视觉组件 + v0.0.12 自定义类别色板（+9；v0.2.0 +5 = 提示符单一实现） |
 | `test4.mjs` | 79 | 85 | 85 | 85 | 101 | 121 | **127** | M1 护栏：登记表 ↔ dispatch ↔ help ↔ 补全 ↔ README ↔ 架构文件 §1.4 命令表（v0.0.12 +2 = `place`/`where`；同版 P0 +8 = 金额/比例口径；P2 +10 = config 第四 token/help/补全；v0.0.13 +2 = `search`/`find`） |
 | `test5.mjs` | 57 | 81 | **92** | 92 | 92 | 92 | **92** | M2 护栏：语义槽位/`@日期`/ghost + `amort` 补全与双选项卡 + 起始日精确到日（同版 P0 +1 = 预览口径；P2 断言改写至 92） |
 | `test6.mjs` | — | — | — | **43** | 59 | 59 | **59** | **H5 护栏**：双通道对称 + 程序化入口统一提交 |
@@ -672,7 +679,9 @@ v0.0.6 起把这套做法写成了脚本 `tests/mutate-amort.mjs`（一次跑全
 | `test12.mjs` | — | — | — | — | — | — | **—** | **v0.0.15 经常性支出**新增 **65** 条（持续×频率四单位/月末不漂移/分摊与回落/500 笔上限/一次撤销/统计口径/持久化/第三选项卡预览与回灌） |
 | `test13.mjs` | — | — | — | — | — | — | **—** | **持久化容量** 新增 **50** 条（写满时 `.json` 仍全量落盘/全量快照/取自内存 state/关自动写盘的风险/最大可记账条数） |
 | `test14.mjs` | — | — | — | — | — | — | **—** | **v0.1.0 三页外壳 + 钱包 + 设置页** 新增 **220** 条，v0.1.1 转账 +33 条 = **253** 条，同版负可用差值修复 +4 条 = **257** 条（归一化/迁移/备份/钱包命令/付款口径/\$钱包/负可用按 0 计/弹窗下拉/页面切换/回显/页内表单/面板挂载/回填时机/月起始日/日期校验） |
-| `test15.mjs` | — | — | — | — | — | — | **—** | **v0.1.3 仅记账模式** 新增 **94** 条（`budget=0` 语义与归一化/四个命令入口/应投停用且历史应投与已投不清零/顶栏与理财条/记账版 `budget`/`summary`·`chart`·`report`·`export`·`forecast`·`assets`/设置页与弹窗/消费口径一致/预算模式回归）；**当前合计 1752** |
+| `test15.mjs` | — | — | — | — | — | — | **—** | **v0.1.3 仅记账模式** 新增 **94** 条（`budget=0` 语义与归一化/四个命令入口/应投停用且历史应投与已投不清零/顶栏与理财条/记账版 `budget`/`summary`·`chart`·`report`·`export`·`forecast`·`assets`/设置页与弹窗/消费口径一致/预算模式回归） |
+| `test16.mjs` | — | — | — | — | — | — | **—** | **v0.2.0** 新增 **100** 条（`budget log` 口径/只读/limit/仅记账形态 · CSV 导出 BOM/转义 · 批量粘贴解析与一步撤销 · 导入预览差异/版本拒绝 · 批量 `del`/`update cat` · 历史持久化与 `Ctrl+R` · M3 解析入口 · M5 `data-action` · M7 `BACKUP_FORMAT`）；**当时合计 1870** |
+| `test17.mjs` | — | — | — | — | — | — | **—** | **v0.2.0** 新增 **136** 条（终端配色：名字解析/命令/撤销重做/备份往返/设置页回灌/主题 CSS 只含颜色令牌/JS 无新增颜色字面量/色板重建/重绘替换 · 趋势线：参数解析/累计口径恒等式/单独出图/叠加/默认不出现/单桶提示/重画摘旧节点/补全）；**当前合计 2006 条 / 17 套件，变异 160 组** |
 
 ---
 
@@ -704,6 +713,35 @@ v0.0.6 起把这套做法写成了脚本 `tests/mutate-amort.mjs`（一次跑全
 ---
 
 ## 10. 各版变更对既有结论的影响
+
+### v0.2.0：逐期明细 / 明细 CSV / 批量粘贴 / 导入预览 / 批量操作 / 历史持久化 + M3·M5·M7
+
+| 既有结论 | 本版影响 | 依据 |
+| --- | --- | --- |
+| 预算口径只在 `budget` / 顶栏 / `summary` 里出现 | 新增**只读** `budget log`：`budgetHistory()` 逐期复用 `effectiveBudget` / `collectWindow` / `grantedTotalAt` / `totalChargeAt`，不新算一套；仅记账模式换成消费/笔数三列 | test16 BL1–BL18、`m_budgetlog_window` |
+| 导出只有总结报告（md/txt） | 新增 `export csv`：`buildLedgerCsv()` 全量明细，BOM + CRLF + RFC4180 转义；不改任何账本字段 | test16 CS1–CS10、`m_csv_escape` |
+| 记账只能一条一条 `add` / 弹窗 | 新增 `import` + 粘贴面板：`parseImportText()` 识别 CSV/TSV/空格，列顺序自由；整批一次 `mutate` = 一步撤销；命令通道 `import <一行>` 复用同一解析 | test16 PI1–PI20、`m_parse_comma` |
+| 导入 .json 直接整份覆盖 | 改为**先预览再确认**：`restorePreviewData()` 纯函数算新增/消失/同编号覆盖；`openConfirm()` 只接收文本行；取消不改账本 | test16 RP1–RP9 |
+| 备份 `version` 字段被忽略 | 新增 `BACKUP_FORMAT`（=2）与 `assertBackupFormat()`：旧备份（无 version）按 v1 兼容，格式更新直接拒绝 | test16 RP10–RP13、`m_restore_version` |
+| `del` 一次一条 | 支持 `3` / `#3` / `3,5` / `3-7`；任一 token 非法整条中止（不删一半）；仍是一条撤销 | test16 BD1–BD8、`m_batch_del_first` |
+| 类别是自由文本，没有合并入口 | `update cat <旧> <新>` 批量改类别，`categoryBudget` 相加、`categoryMute` 保留；一步撤销 | test16 BD9–BD12 |
+| 命令历史只在内存 | 独立键 `budget_term_hist_v1`（200 条上限），geokey 命令不落盘；`Ctrl+R` 反向搜索 | test16 HS1–HS7、`m_hist_cap` |
+| 数字解析 4 套（M3） | 收口为 `parseAmount`（含千分位）/ `parsePercent`（0~100）/ `parseIntIn`（整数区间）；`set alert` 不再把 `8e2` 收成 800 | test16 M3.1–M3.13 |
+| 工具栏 `data-cmd` 混装命令与 UI 动作（M5） | 拆成 `data-action`（本地动作）与 `data-cmd`（真命令），`bindToolbar` 两个分支 | test16 M5.1–M5.6、`m_toolbar_close_hardcoded` |
+| 提示符两套写法（L3） | 页脚与 `echoCommand` 共用 `buildPrompt()` / `mkPromptSpan()`，文字来自 `PROMPT_USER/HOST/PATH`；源码里不再有 `user@budget` 字面量 | test3 L3.1–L3.5、`m_prompt_dup` / `m_prompt_footer` |
+| 回归装置 | `test16` 新增 **100** 条、`test3` +5 条 → **1870 条 / 16 套件**；`mutate-amort` +8（**150**）全被抓住 | §7.1、§7.2、README v0.2.0 |
+
+### v0.2.0 追加：终端配色主题 + 趋势线（折线）
+
+| 既有结论 | 本版影响 | 依据 |
+| --- | --- | --- |
+| 颜色只有一个真相来源：`COLOR` / `:root` 令牌（H1 已修） | **加强**：令牌名收进 `COLOR_VARS`（启动读取与换主题重读共用）；JS 里仍无新增颜色字面量（`test3` C6 仍是 23 个）。CSS 里 30+ 处硬编码 `rgba()`/`#xxxxxx` 改为 `color-mix(in srgb, var(--令牌) N%, …)` —— 否则换主题后悬停/高亮/占位仍是旧配色 | test3 C1–C9、test17 TH60–TH69、`m_theme_js_hex` / `m_theme_css_layout` |
+| 类别配色由 `PREDEFINED` / `CAT_PALETTE` 派生 | 新增 `rebuildPalettes()`：换主题后原地重建 `CAT_PALETTE` 前 6 位、`PREDEFINED`、`LEVEL_COLOR`（都是启动快照型常量）。`PREDEFINED.set` 现在**只出现在 `rebuildPalettes()` 里**（test8 P1.33 相应收紧为"恰好 1 次且在该函数内"） | test8 P1.33、test17 TH70–TH73、`m_theme_palette` |
+| 已输出内容不参与后续刷新 | 换主题时 `repaintThemeColors()` 遍历 DOM，把行内 style / SVG `fill`·`stroke` 里的旧令牌值精确替换成新值（`#rrggbb`、`rgba(r,g,b,`、`rgb(r, g, b)` 三种写法）；`syncTheme()` 挂进 `refreshAll()`，撤销/重做/导入自动同步 | test17 TH74–TH82、`m_theme_repaint_rgba` / `m_theme_sync` |
+| 设置项一律走 `defaultSettings → normalizeSettings → 命令 → 配置输出 → 补全 → README`（§3.3） | `settings.theme` 按同一套配方落地；非法值回落 `default`；`config` 多一行「终端配色」；「设置」页新增一张无面板的卡片（`SETTING_CARDS` 第 7 张），按钮回灌 `set theme …` | test17 TH20–TH50、test14 G1/G4/G32 |
+| `chart` / `report` 的输出结构 | **默认逐字不变**：趋势线只在写了 `trend` / `+trend`（`叠加`）时才出现；`parseChartArgs` 多一个 `overlay` 字段与 `trend` 图型 | test17 TR1–TR7 / TR30 / TR46、`m_trend_overlay_default` |
+| 图形块共用一套视觉语言（柱/饼/条） | 新增 `trendSeries()`（**累计口径**唯一入口）+ `drawTrendSvg()`（叠在 `.chart-bars` 上，x 取柱列真实中心）+ `redrawTrend()`（resize 随柱高重画）+ `dropTrendSvg()`（重画前必须摘旧节点 —— 浏览器实测踩过：靠桩属性判断父子关系会摘不掉，两条线叠在一起）。累计参考线用**灰色**虚线，避免与"日均预算参考"那条黄色虚线撞脸 | test17 TR10–TR26、`m_trend_cum` / `m_trend_ref` / `m_trend_redraw`、Edge headless 实测 |
+| 回归装置 | `test17` 新增 **136** 条 → **2006 条 / 17 套件**；`mutate-amort` +10（**160**）全被抓住；新增 `tests/gen-theme.mjs` 浏览器探针 | §7.1、§7.2、README v0.2.0 |
 
 ### v0.1.4：余额确认 —— 金额超过所选钱包余额时提示「余额不足」
 

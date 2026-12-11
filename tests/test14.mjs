@@ -415,13 +415,13 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
 {
   const S = mk();
   const cards = S.SETTING_CARDS;
-  eq("G1 六张卡: 周期预算 / 周期持续时间 / 投资比例 / 类别余额 / 地点与地图 Key / 预警与收益", cards.map(c => c.title), ["周期预算","周期持续时间","投资比例","类别余额","地点与地图 Key","预警与收益参数"]);
+  eq("G1 七张卡: 周期预算 / 周期持续时间 / 投资比例 / 类别余额 / 地点与地图 Key / 预警与收益 / 终端配色", cards.map(c => c.title), ["周期预算","周期持续时间","投资比例","类别余额","地点与地图 Key","预警与收益参数","终端配色"]);
   ok("G2 进设置页之前: 五个面板都在各自的遮罩层里(主页弹窗照常)", cards.filter(c => c.modal).every(c => $(S, c.wrap).children.indexOf($(S, c.modal))>=0));
   S.showPage("settings");
   eq("G3 进设置页: 五个面板被搬进对应卡片的槽位(是同一个节点, 不是副本, 遮罩层里已没有它)",
      cards.filter(c => c.modal).map(c => $(S, "sf_"+c.key).children[0]===$(S, c.modal) && $(S, c.wrap).children.indexOf($(S, c.modal))<0),
      [true,true,true,true,true]);
-  eq("G4 卡片数与顺序", findAll($(S,"settingsCards"), c => has(c, "scard")).map(c => c.dataset.key), ["budget","period","invest","category","geo","other"]);
+  eq("G4 卡片数与顺序", findAll($(S,"settingsCards"), c => has(c, "scard")).map(c => c.dataset.key), ["budget","period","invest","category","geo","other","theme"]);
   ok("G5 每张卡标题旁有实时摘要", cards.every(c => String($(S,"sl_"+c.key).textContent).length > 0), cards.map(c => $(S,"sl_"+c.key).textContent).join(" | "));
   ok("G6 周期预算卡摘要", /默认 ¥1000\.00 · 当期 ¥1000\.00/.test($(S,"sl_budget").textContent), $(S,"sl_budget").textContent);
   ok("G7 周期持续时间卡摘要", /按自然月 · 本期 2027-08-01 ~ 2027-08-31 · 共 31 天/.test($(S,"sl_period").textContent), $(S,"sl_period").textContent);
@@ -484,7 +484,7 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
   eq("G30 离开设置页: 面板搬回各自的遮罩层", cards.filter(c => c.modal).map(c => $(S, c.wrap).children.indexOf($(S, c.modal))>=0), [true,true,true,true,true]);
   S.showPage("settings");
   eq("G31 再进设置页: 面板再次挂进卡片(同一个节点)", cards.filter(c => c.modal).map(c => $(S, "sf_"+c.key).children[0]===$(S, c.modal)), [true,true,true,true,true]);
-  eq("G32 卡片没有被重建出第二份", findAll($(S,"settingsCards"), c => has(c, "scard")).length, 6);
+  eq("G32 卡片没有被重建出第二份", findAll($(S,"settingsCards"), c => has(c, "scard")).length, 7);
   S.showPage("home");
   S.openBudgetModal(); S.openPeriodModal(); S.openCatModal();
   ok("G33 回主页后配置面板已回到遮罩层(仍可以浮层形式打开; 主页 UI 不再有「配置 ▾」入口)", has($(S,"catWrap"),"open") && !has($(S,"budgetWrap"),"open"));
@@ -609,8 +609,8 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
 
 /* ================= H. 规范自检 ================= */
 {
-  eq("H1 版本号 v0.1.4", mk().APP_VERSION, "v0.1.4");
-  ok("H2 README 当前版本 = v0.1.4", /当前版本：\*\*v0\.1\.4\*\*/.test(readme), "");
+  eq("H1 版本号 v0.2.0", mk().APP_VERSION, "v0.2.0");
+  ok("H2 README 当前版本 = v0.2.0", /当前版本：\*\*v0\.2\.0\*\*/.test(readme), "");
   ok("H3 README 有钱包章节与三页说明", /^## 钱包/m.test(readme) && /主页 \/ 钱包 \/ 设置|三页|三个页面/.test(readme) && /设置页/.test(readme), "");
   ok("H4 .page-hide 带 !important(主页元素自带 display:flex, 会盖掉原生 [hidden])", /\.page-hide\{display:none !important;\}/.test(html), "");
   ok("H5 页面导航有三项且 data-page 齐全", ['data-page="home"','data-page="wallet"','data-page="settings"'].every(s => html.includes(s)), "");

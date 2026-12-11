@@ -598,10 +598,16 @@ const scriptsOf = (S)=> S.__doc.body.children.filter(c=>c.tagName==="SCRIPT");
   const text = S.serializeState();
   const S2 = loadApp(); S2.boot(); S2.restoreFromText(text);
   ok("P1.32 导入备份后 datalist 仍含自定义类别", opts(S2).includes("我的自定义类别"));
+  /* 源码契约: 类别配色只能从"默认类别 + CAT_PALETTE"这一份派生。
+     v0.2.0 换主题需要重建色板, 所以 PREDEFINED.set 现在**只允许出现在 rebuildPalettes() 里**
+     (同一个单一数据源, 不是第二份真相); 别处再出现即视为又抄了一份。 */
+  const setCount = (html.match(/PREDEFINED\.set\(/g)||[]).length;
   ok("P1.33 datalist/补全/配色统一到 knownCategories()(源码契约)",
      /for\(const c of knownCategories\(\)\)/.test(html) &&
      (html.match(/return knownCategories\(\);/g)||[]).length>=3 &&
-     !/PREDEFINED\.set\(/.test(html));
+     setCount===1 &&
+     /function rebuildPalettes\(\)[\s\S]{0,600}PREDEFINED\.set\(/.test(html),
+     "PREDEFINED.set 出现 "+setCount+" 次(只允许 rebuildPalettes 内 1 次)");
 }
 {
   const S = loadApp(); S.boot(); S.clearTerm();
