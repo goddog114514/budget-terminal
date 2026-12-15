@@ -609,8 +609,8 @@ const wtagOf = (cards) => { const c = cards.find(x => has(x, "default")); const 
 
 /* ================= H. 规范自检 ================= */
 {
-  eq("H1 版本号 v0.2.1", mk().APP_VERSION, "v0.2.1");
-  ok("H2 README 当前版本 = v0.2.1", /当前版本：\*\*v0\.2\.1\*\*/.test(readme), "");
+  eq("H1 版本号 v0.2.2", mk().APP_VERSION, "v0.2.2");
+  ok("H2 README 当前版本 = v0.2.2", /当前版本：\*\*v0\.2\.2\*\*/.test(readme), "");
   ok("H3 README 有钱包章节与三页说明", /^## 钱包/m.test(readme) && /主页 \/ 钱包 \/ 设置|三页|三个页面/.test(readme) && /设置页/.test(readme), "");
   ok("H4 .page-hide 带 !important(主页元素自带 display:flex, 会盖掉原生 [hidden])", /\.page-hide\{display:none !important;\}/.test(html), "");
   ok("H5 页面导航有三项且 data-page 齐全", ['data-page="home"','data-page="wallet"','data-page="settings"'].every(s => html.includes(s)), "");

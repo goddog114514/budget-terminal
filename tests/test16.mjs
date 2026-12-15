@@ -8,6 +8,11 @@
 //   ⑦ M3 解析入口(parseAmount 千分位 / parsePercent / parseIntIn)
 //   ⑧ M5 工具栏 data-action / data-cmd 拆分
 //   ⑨ M7 BACKUP_FORMAT 校验
+//   ⑩ M4/M6/M8 弹窗骨架·错误策略·事务
+//   ⑪ v0.2.2 金额边界(负数/零/不足一分拒绝, 千分位在命令与弹窗同一口径)
+//   ⑫ v0.2.2 created 读取点(list 行 / CSV 末列 / 报告)
+//   ⑬ v0.2.2 显式记录 id 分配器(allocRecordId 唯一取号)
+//   ⑭ v0.2.2 分区注释标题统一为 /* ===== 标题 ===== */ 一种写法
 import fs from "node:fs";
 import { loadApp } from "./app.mjs";
 import { HTML_PATH } from "./env.mjs";
@@ -395,6 +400,141 @@ function backupWith(records, extra){
   const d0 = S.undoDepth;
   S.mutate(()=>{ S.state.records.push(rec(50,"2027-08-12","餐饮",10,"正常")); });
   eq("M8.9 事务成功仍压一步撤销", S.undoDepth, d0 + 1);
+}
+
+/* ===================== ⑫ 金额边界与统一口径 (v0.2.2) ===================== */
+{
+  const S = mk();
+  const run = (cmd)=>{ S.clearTerm(); S.runCommand(cmd); return S.lines().join("\n"); };
+
+  /* 负数 / 零 / 非数字 / 科学计数法: 一律当场拒绝, 一条都不落账 */
+  for(const [cmd, label] of [["add -50 测试","负数"],["add 0 测试","零"],["add abc 测试","非数字"],
+                             ["add 12abc 测试","数字+字母"],["add 1e2 测试","科学计数法"]]){
+    const out = run(cmd);
+    ok("AM1 add 拒绝"+label, /金额无效/.test(out) && S.state.records.length === 0, out.slice(-90));
+  }
+  /* r2 后不足 ¥0.01: 不能再落成 ¥0.00 的空记录(旧写法 numeric + amt<=0 会记进去) */
+  for(const cmd of ["add 0.001 测试","add 0.004 测试","add 0.0049 测试"]){
+    const out = run(cmd);
+    ok("AM2 add 拒绝不足一分("+cmd+")", /金额无效/.test(out) && S.state.records.length === 0, out.slice(-90));
+  }
+  const out3 = run("add 0.005 测试");
+  eq("AM3 add 0.005 四舍五入到 ¥0.01 可记",
+     [S.state.records.length, S.state.records[0] && S.state.records[0].amount], [1, 0.01]);
+
+  /* 千分位: 命令行与弹窗同一口径(半角/全角逗号都认) */
+  const S2 = mk();
+  S2.runCommand("add 1,200 测试");
+  eq("AM4 add 接受千分位(半角)", [S2.state.records.length, S2.state.records[0] && S2.state.records[0].amount], [1, 1200]);
+  const S3 = mk();
+  S3.runCommand("add 1，200 测试");
+  eq("AM5 add 接受千分位(全角)", S3.state.records[0] && S3.state.records[0].amount, 1200);
+
+  /* update: 不足一分 / 负数拒绝且原金额不变; 千分位可填 */
+  S3.clearTerm(); S3.runCommand("update 1 0.001 餐饮");
+  ok("AM6 update 拒绝 0.001 且金额不变",
+     /金额无效/.test(S3.lines().join("\n")) && S3.state.records[0] && S3.state.records[0].amount === 1200, S3.lines().join("|"));
+  S3.clearTerm(); S3.runCommand("update 1 1,500 餐饮");
+  eq("AM7 update 接受千分位", S3.state.records[0] && S3.state.records[0].amount, 1500);
+  S3.clearTerm(); S3.runCommand("update 1 -5 餐饮");
+  ok("AM8 update 拒绝负数且金额不变",
+     /金额无效/.test(S3.lines().join("\n")) && S3.state.records[0] && S3.state.records[0].amount === 1500, S3.lines().join("|"));
+
+  /* amort 总价 / recur 金额: 同一 parseAmount 口径 */
+  const S4 = mk();
+  S4.runCommand("amort 1,200 12月 会员费");
+  eq("AM9 amort 接受千分位总价", [S4.state.records.length, S4.state.records[0] && S4.recTotal(S4.state.records[0])], [1, 1200]);
+  S4.clearTerm(); S4.runCommand("amort 1 365 测试");
+  ok("AM10 amort 每天不足 ¥0.01 被拒", /每天不足/.test(S4.lines().join("\n")) && S4.state.records.length === 1, S4.lines().join("|"));
+
+  const S5 = mk();
+  S5.runCommand("recur 1,200 测试 1月 月");
+  eq("AM11 recur 接受千分位金额", [S5.state.records.length, S5.state.records[0] && S5.state.records[0].amount], [1, 1200]);
+  S5.clearTerm(); S5.runCommand("recur 0.001 测试 1月 月");
+  ok("AM12 recur 拒绝 0.001", /金额无效/.test(S5.lines().join("\n")) && S5.state.records.length === 1, S5.lines().join("|"));
+
+  /* wallet add 初始金额: 允许 0, 认千分位, 负数 / 不足一分拒绝 */
+  const S6 = mk();
+  S6.clearTerm(); S6.runCommand("wallet add 奖金 1,000");
+  const w6 = S6.state.wallets.find(w=>w.name === "奖金");
+  ok("AM13 wallet add 初始金额接受千分位", !!w6 && S6.walletBalance(w6.id) === 1000, JSON.stringify(w6));
+  S6.clearTerm(); S6.runCommand("wallet add 坏钱包 -5");
+  ok("AM14 wallet add 拒绝负数初始金额",
+     /初始金额无效/.test(S6.lines().join("\n")) && !S6.state.wallets.some(w=>w.name === "坏钱包"), S6.lines().join("|"));
+  S6.clearTerm(); S6.runCommand("wallet add 坏钱包2 0.001");
+  ok("AM15 wallet add 拒绝不足一分初始金额",
+     /初始金额无效/.test(S6.lines().join("\n")) && !S6.state.wallets.some(w=>w.name === "坏钱包2"), S6.lines().join("|"));
+  S6.clearTerm(); S6.runCommand("wallet add 零钱 0");
+  const w0 = S6.state.wallets.find(w=>w.name === "零钱");
+  ok("AM16 wallet add 初始金额 0 仍允许", !!w0 && S6.walletBalance(w0.id) === 0, JSON.stringify(w0));
+
+  /* 弹窗预览与保存同一口径: 千分位输入预览也认得 */
+  const S7 = mk();
+  const d7 = (id)=>S7.__doc.getElementById(id);
+  d7("b_daily").value = "1,200";
+  S7.updateDailyHint();
+  const hint = d7("b_daily_hint").textContent;
+  ok("AM17 每日额度预览认千分位(保存后 ¥1200.00)", /保存后/.test(hint) && /1200\.00/.test(hint), hint);
+}
+
+/* ===================== ⑬ created 的读取点 (v0.2.2) ===================== */
+{
+  /* 补记: 记账日 08-01, 录入日(created) 冻结今天 08-30 → list 行才显示「创建:」 */
+  const S = mk();
+  S.runCommand("add 80 餐饮 补记 @2027-08-01");
+  const r = S.state.records[0];
+  eq("CR1 created=录入日, date=记账日", [r.created, r.date], ["2027-08-30","2027-08-01"]);
+  S.clearTerm(); S.runCommand("list");
+  ok("CR2 list 行显示「创建:录入日」(补记时)", /创建:2027-08-30/.test(S.lines().join("\n")), S.lines().join("|").slice(0,220));
+
+  const S2 = mk();
+  S2.runCommand("add 20 餐饮 今天");
+  S2.clearTerm(); S2.runCommand("list");
+  ok("CR3 当日记录 list 行不重复显示创建日", !/创建:/.test(S2.lines().join("\n")), S2.lines().join("|").slice(0,220));
+
+  /* CSV 末列 created: 既有 13 列顺序不变, 新列追加在末尾 */
+  const csv = S.buildLedgerCsv();
+  const rows = csv.replace(/^\uFEFF/,"").split("\r\n").filter(Boolean);
+  ok("CR4 CSV 表头末列是 created", /^(.*,indexInv,created)$/.test(rows[0]), rows[0]);
+  ok("CR5 CSV 行末列写入 created", rows[1] && rows[1].endsWith(",2027-08-30"), rows[1]);
+
+  ok("CR6 报告导出的逐笔记录含创建日", /创建:2027-08-30/.test(S.buildReportText(false)), "");
+  ok("CR7 新记录仍写入 created(录入日)", /created:\s*todayYMD\(\)/.test(jsCode), "");
+}
+
+/* ===================== ⑭ 显式记录 id 分配器 (v0.2.2) ===================== */
+{
+  ok("ID1 唯一分配器 allocRecordId 存在且 makeRecord 经它取号",
+     /function allocRecordId\(\)\{\s*state\.seq \+= 1;\s*return state\.seq;\s*\}/.test(jsCode)
+     && /const id = allocRecordId\(\);/.test(jsCode), "");
+  const bumps = (jsCode.match(/state\.seq\s*(\+=|\+\+|=\s*state\.seq\s*\+)/g) || []).length;
+  eq("ID2 全文件只有一处 state.seq 自增(在 allocRecordId 内)", bumps, 1);
+
+  const S = mk();
+  S.runCommand("add 10 餐饮 一"); S.runCommand("add 20 餐饮 二"); S.runCommand("add 30 餐饮 三");
+  eq("ID3 连续新增取号 1,2,3", S.state.records.map(r=>r.id), [1,2,3]);
+  S.runCommand("del 2");
+  S.runCommand("add 40 餐饮 四");
+  eq("ID4 删除后不回收旧号", S.state.records.map(r=>r.id), [1,3,4]);
+
+  const S2 = mk();
+  S2.restoreFromText(backupWith([rec(9,"2027-08-10","餐饮",10,"旧号")]));
+  S2.runCommand("add 50 餐饮 新");
+  eq("ID5 导入后新记录从 max(seq, 最大 id)+1 起", S2.state.records.map(r=>r.id), [9,10]);
+}
+
+/* ===================== ⑮ 分区注释标题风格统一 (v0.2.2) ===================== */
+{
+  const srcLines = html.split(/\r?\n/);
+  /* 顶部文件头是一个整块边框(首行只有装饰), 不算分区标题; 其余以 /* + 装饰 开头的行都是分区标题 */
+  const banners = srcLines.filter(l => /^\s*\/\*\s*[=\-]{2,}/.test(l) && !/^\s*\/\*\s*=+\s*$/.test(l));
+  ok("L7.1 分区标题注释数量 > 50(扫描有效)", banners.length > 50, String(banners.length));
+  eq("L7.2 分区标题统一为 /* ===== 标题 ===== */ 一种写法",
+     banners.filter(l => !/^\s*\/\* ===== .+ =====( \*\/)?$/.test(l)), []);
+  ok("L7.3 不再有 /* --- / ---- / ------ 旧分区标题写法",
+     !srcLines.some(l => /^\s*\/\*\s*-{2,}/.test(l)), "");
+  ok("L7.4 注释正文未被误改(现象/原因/修复 段落仍在)",
+     /现象/.test(html) && /原因/.test(html) && /修复/.test(html), "");
 }
 
 console.log("PASS " + pass + " / FAIL " + fails.length);

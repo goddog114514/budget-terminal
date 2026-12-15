@@ -441,6 +441,8 @@ budget log all    # 从账本起点全部
 
 `export csv`（或工具栏「导出 ▾ → 导出 .csv（明细）」）导出全部记录，一行一条，
 带 UTF-8 BOM，Excel 双击不乱码；备注里的逗号/引号按 RFC4180 转义。
+列顺序：`id, date, category, amount, amortDays, amortTotal, note, place, wallet, mm, idx, moneyInv, indexInv, created`（`created` 为录入日，追加在末列）。
+补记 / 预记的记录（录入日与记账日不同）在 `list` 行尾显示 `· 创建:YYYY-MM-DD`，便于追溯哪天录的。
 
 ## 批量修改（v0.2.0）
 
@@ -936,7 +938,46 @@ set category reset                 # 全部清除（含静默标记）
 
 ## 版本与更新记录
 
-当前版本：**v0.2.1**（界面标题与 `config` 中也会显示）
+当前版本：**v0.2.2**（界面标题与 `config` 中也会显示）
+
+### v0.2.2
+
+**修复换配色后「记一笔」类别候选不再弹出，并收口交接文档遗留项：金额边界、`created` 读取点、记录 id 分配器、分区注释规范。账本口径与数据结构不变。**
+
+**一、记一笔类别候选**
+
+- **现象 / 原因**：换配色走统一提交点，会清空并重建 `catlist` 这个 datalist。原先每个 option 只写 `value`，
+  重建后也没有重新绑定输入框的 `list` 属性——已聚焦的输入框仍拿着上一批候选缓存，
+  部分内核下候选不再弹出，看起来像「类别没有下拉菜单」。
+- **修复**：`refreshCatlist()` 给每个 option 同时写 `value` / `label` / `textContent`；
+  重建后遍历所有 `input[list="catlist"]`，先解绑 `list`、强制重排、再绑回去，迫使浏览器重收候选。
+  三个「记一笔」面板与设置页的类别筛选框共用同一份 datalist，一并覆盖。
+- **相关函数**：`refreshCatlist`、`knownCategories`、`refreshAll`、`syncTheme`、`applyTheme`。
+
+**二、金额边界与统一口径（记录类命令补齐 `parseAmount`）**
+
+- **现象**：`add 0.001 测试` 能落成一条 ¥0.00 的空记录（旧写法 `numeric()` 只判 `> 0`，没判 `r2` 后是否仍 > 0）；
+  `add 1,200` / `update 1 1,200` / `amort 1,200` / `recur 1,200` / `wallet add 现金 1,000` 被拒，
+  与「千分位可填、弹窗与命令同一口径」不符；「每日额度」输入框对 `1,200` 预览成「未设置」。
+- **修复**：`doAdd` / `doUpdate` / `doAmort` / `doRecur` / `walletAdd`（初始金额，0 仍允许）一律改走 `parseAmount`；
+  `updateDailyHint` 改用 `parseAmount`，`updateInvestHint` 改用 `parsePercent`（`80%` 也认）。
+  结果：负数 / 0 / 非数字 / 科学计数法 / 不足 ¥0.01 一律当场拒绝，千分位（半角全角都认）在命令行与弹窗同一口径。
+- **相关函数**：`doAdd`、`doUpdate`、`doAmort`、`doRecur`、`walletAdd`、`parseAmount`、`updateDailyHint`、`updateInvestHint`。
+
+**三、遗留项收口（原 L4 / L5 / L7）**
+
+- **`created` 读取点**：补记 / 预记（录入日 ≠ 记账日）时 `list` 行尾显示 `· 创建:YYYY-MM-DD`；
+  明细 CSV 末列追加 `created`（既有 13 列顺序不变）；报告导出原本就带「创建:」。同日记录不重复显示。
+- **记录 id 分配器**：新增 `allocRecordId()`——全文件唯一推进 `state.seq` 的地方，`makeRecord()` 经它取号；
+  加载 / 导入仍由 normalize 把 `seq` 抬到 `max(备份 seq, 最大 id)`。
+- **分区注释统一**：全文件 82 处分区标题注释（CSS 与 JS）统一为 `/* ===== 标题 ===== */` 一种写法；只改注释标题行，正文与代码不动。
+- **验证缺口**：`test16` 新增 39 条断言（金额边界 `AM` / `created` `CR` / 分配器 `ID` / 注释规范 `L7`）；
+  新增 `tests/browser-smoke.mjs`：无头 Edge 真实输入事件跑 1400 / 520 两档（22 条断言），
+  覆盖金额拒绝与千分位、`list` 的「创建:」、换主题后类别候选绑定、无横向溢出。
+
+**验证**：`node tests/run-all.mjs` = **2074 条全绿**（test16 163 条、test17 141 条）；
+`node tests/mutate-amort.mjs` = **173 组变异全部被抓住**（新增 5 组：`m_add_zero_cent` / `m_created_list` / `m_created_csv` / `m_id_alloc` / `m_comment_style`）；
+`node tests/browser-smoke.mjs` = **22 条全绿**（Edge headless，`file://`，1400 / 520 无横向溢出）。
 
 ### v0.2.1
 

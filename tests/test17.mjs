@@ -96,6 +96,19 @@ function seed(opts){
   const S3 = loadApp(); S3.boot();
   S3.restoreFromText(JSON.stringify({ app:"budget_term", version:2, settings:{theme:"neon"}, seq:0, records:[] }));
   eq("TH38 导入非法配色回落 default", S3.state.settings.theme, "default");
+
+  /* 换主题后「记一笔」类别候选仍然完整: 统一提交点会重建 datalist,
+     候选必须同时有 value/label/text, 且重建后重新绑定 list */
+  const catlist = S.__doc.getElementById("catlist");
+  const oldFirst = catlist.children[0];
+  eq("TH51 换主题前类别候选来自真相来源", catlist.children.map(o=>o.value), S.knownCategories());
+  S.runCommand("set theme cmd");
+  eq("TH52 换主题后类别候选数量不丢", catlist.children.length, S.knownCategories().length);
+  eq("TH53 换主题后候选值与真相来源一致", catlist.children.map(o=>o.value), S.knownCategories());
+  ok("TH54 候选 option 同时写 label/text(只写 value 部分内核不弹候选)",
+     catlist.children.every(o=>o.label===o.value && o.textContent===o.value),
+     catlist.children.map(o=>o.value+"/"+o.label+"/"+o.textContent).join(","));
+  ok("TH55 换主题会重建 datalist 而不是沿用旧 option", !catlist.children.includes(oldFirst), "");
 }
 
 /* =========================== C. 主题: 补全 / help / config / 设置页 =========================== */
@@ -310,7 +323,7 @@ function seed(opts){
   ok("DOC1 README 命令表含 set theme", /`set theme/.test(readme), "");
   ok("DOC2 README 命令表含 trend 图型", /trend/.test(readme), "");
   ok("DOC3 README 有 v0.2.0 更新记录", /### v0\.2\.0/.test(readme), "");
-  ok("DOC4 README 当前版本同步", /当前版本：\*\*v0\.2\.1\*\*/.test(readme), "");
+  ok("DOC4 README 当前版本同步", /当前版本：\*\*v0\.2\.2\*\*/.test(readme), "");
 }
 
 console.log("PASS " + pass + " / FAIL " + fails.length);

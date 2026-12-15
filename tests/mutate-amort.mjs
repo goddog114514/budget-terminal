@@ -20,8 +20,8 @@ const MUTANTS = [
   ["m_amort_dispatch", "test4.mjs", "抹掉 dispatch 里的 amort 分支(清单漂移 F2)",
    ['case "amort":    doAmort(tokens); break;\n', ""]],
   ["m_amort_invest", "test.mjs", "投资按『每天』算而不是按总价(投资被分摊, 少算 N 倍)",
-   ["const inv = investOf(total);\n  return { id:state.seq, amount:daily,",
-    "const inv = investOf(daily);\n  return { id:state.seq, amount:daily,"]],
+   ["const inv = investOf(total);\n  return { id, amount:daily,",
+    "const inv = investOf(daily);\n  return { id, amount:daily,"]],
   ["m_amort_days", "test.mjs", "天数写成月时按『月数』当『天数』(12月 只摊 12 天)",
    ["const days = Math.round(months * AMORT_DAYS_UNIT);",
     "const days = Math.round(months);"]],
@@ -458,6 +458,29 @@ const MUTANTS = [
    ['    state = JSON.parse(before);      // 快照本身就是合法 state, 直接整份替换(不再走归一化)\n', '']],
   ["m_m8_swallow", "test16.mjs", "mutate 回滚后把异常吞掉(失败变成静默成功)",
    ['    throw e;                         // 交给调用方播报(回滚不等于把错误吞掉)', '    return;']],
+
+  /* v0.2.2 · 换主题后类别下拉候选丢失 —— 护栏必须能抓住重建时丢 label/text 或漏重建 */
+  ["m_catlist_label", "test17.mjs", "类别 option 只写 value(换主题重建后部分内核不弹候选)",
+   ['    const o=document.createElement("option"); o.value=c; o.label=c; o.textContent=c; d.appendChild(o);',
+    '    const o=document.createElement("option"); o.value=c; d.appendChild(o);']],
+  ["m_catlist_rebuild", "test17.mjs", "换主题不再重建 datalist(沿用旧候选缓存)",
+   ['  refreshCatlist();      // 类别下拉: 单一真相来源 knownCategories()(含记录里的自定义类别)\n', '']],
+
+  /* v0.2.2 · 遗留项收口(金额边界 / created 读取点 / id 分配器 / 注释分区规范) —— 改回旧缺陷必须变红 */
+  ["m_add_zero_cent", "test16.mjs", "add 退回 numeric+<=0(0.001 又落成 ¥0.00 空记录, 千分位被拒)",
+   ['  const amt = parseAmount(rest[0]);\n  if(amt==null){ line([{t:"金额无效。例 add 50 餐饮 午餐",c:COLOR.yellow}]); return; }',
+    '  const amt = numeric(rest[0]);\n  if(amt==null||amt<=0){ line([{t:"金额无效。例 add 50 餐饮 午餐",c:COLOR.yellow}]); return; }']],
+  ["m_created_list", "test16.mjs", "list 行不再显示 created(补记记录的录入日消失)",
+   ['  if(r.created && r.created !== r.date){\n    const cTxt = "  · 创建:"+r.created;',
+    '  if(false){\n    const cTxt = "  · 创建:"+r.created;']],
+  ["m_created_csv", "test16.mjs", "CSV 末列丢掉 created(录入日不再导出)",
+   ['r6(r.mm||0), r6(r.idx||0), r6(r.moneyInv||0), r6(r.indexInv||0), r.created||""',
+    'r6(r.mm||0), r6(r.idx||0), r6(r.moneyInv||0), r6(r.indexInv||0), ""']],
+  ["m_id_alloc", "test16.mjs", "makeRecord 绕过 allocRecordId 自己 ++state.seq(取号又散成两处)",
+   ['  const id = allocRecordId();\n  const days = (isFinite(amortDays) && amortDays>1) ? Math.round(amortDays) : 1;',
+    '  const id = (state.seq += 1);\n  const days = (isFinite(amortDays) && amortDays>1) ? Math.round(amortDays) : 1;']],
+  ["m_comment_style", "test16.mjs", "分区注释退回旧的宽装饰写法(===== / ---- / ------ 又混用)",
+   ['/* ===== 可调投资比例: 运行时读取的消费/投资比率 ===== */', '/* ---------- 可调投资比例: 运行时读取的消费/投资比率 ---------- */']],
 ];
 
 const tmp = os.tmpdir();

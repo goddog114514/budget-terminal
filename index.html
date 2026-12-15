@@ -35,12 +35,12 @@
     --magenta:#ff5ef0;
     --gray:#5d6b62;
     --border:#142018;
-    /* ---- 扩展令牌: 供 JS 终端输出与表达式取值(见 JS 里的 COLOR 表) ---- */
+    /* ===== 扩展令牌: 供 JS 终端输出与表达式取值(见 JS 里的 COLOR 表) ===== */
     --index:#f1fa8c;                /* 指数(应投/基金)强调色 */
     --pure:#ffffff;                 /* 纯白: 金额等强强调文本(区别于柔和的 --white) */
     --faint:#3c4b41;                /* 极暗: 提示语/占位文字 */
     --cat-fallback:#8be9fd;         /* 未登记类别的兜底配色 */
-    /* ---- 面板层次(避免同一底色在多处硬编码) ---- */
+    /* ===== 面板层次(避免同一底色在多处硬编码) ===== */
     --panel-2:#07090a;              /* 二级面板: 弹窗 / 下拉 / 理财条 */
     --panel-3:#080a0b;              /* 工具栏底色 */
     --field:#0c100e;                /* 输入框底色 */
@@ -62,7 +62,7 @@
   }
   .glow{ text-shadow:0 0 6px currentColor; }
 
-  /* ---- header status bar ---- */
+  /* ===== header status bar ===== */
   header{
     display:flex;align-items:center;gap:16px;flex-wrap:wrap;
     padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--border);
@@ -109,7 +109,7 @@
   .dot.r{color:var(--red);}
   .dot.n{color:var(--gray);}
 
-  /* ---- button toolbar (auxiliary mouse support) ---- */
+  /* ===== button toolbar (auxiliary mouse support) ===== */
   nav.toolbar{
     flex:0 0 auto;display:flex;gap:6px;padding:6px 14px;
     background:var(--panel-3);border-bottom:1px solid var(--border);flex-wrap:wrap;
@@ -158,7 +158,7 @@
   .tbtn.on:hover{background:color-mix(in srgb, var(--green) 12%, transparent);}
   .tbtn.dimmed{color:var(--gray);border-color:var(--gray);}
 
-  /* ---- 理财条：应投货币 / 应投指数 池 + 一键投资 ---- */
+  /* ===== 理财条：应投货币 / 应投指数 池 + 一键投资 ===== */
   #investbar{
     flex:0 0 auto;display:flex;gap:22px;align-items:center;flex-wrap:wrap;
     padding:5px 14px;background:var(--panel-2);border-bottom:1px solid var(--border);font-size:12.5px;
@@ -177,7 +177,7 @@
   .inv-btn[disabled]{opacity:.35;cursor:not-allowed;border-color:var(--border);color:var(--gray);}
   .inv-hint{color:var(--faint);margin-left:4px;}
 
-  /* ---- terminal output ---- */
+  /* ===== terminal output ===== */
   #term{
     flex:1 1 auto;overflow-y:auto;padding:10px 14px 14px;
     font-size:14px;line-height:1.5;scroll-behavior:smooth;
@@ -198,7 +198,7 @@
   .sep{border-bottom:1px solid var(--border);margin:4px 0;}
   .hl{background:color-mix(in srgb, var(--green) 14%, transparent);}
 
-  /* ---- 图表总结: 柱状图 / 饼图 / 图例(只用到主题令牌, 颜色值由 JS 的 COLOR.* 注入) ----
+  /* ===== 图表总结: 柱状图 / 饼图 / 图例(只用到主题令牌, 颜色值由 JS 的 COLOR.* 注入) =====
      图形是 DOM 元素(不是图片), 下方始终另有一份纯文本数据表, 便于复制/导出/无障碍阅读。
      视觉规格(与参考图一致): 左/下轴线细亮线; 柱宽 22px、顶部 3px 圆角; 柱顶数值与柱同色;
      黄色虚线 = 消费口径预算参考线, 标签右对齐压在线上方; 饼图无描边、切片之间留 0.5% 暗缝;
@@ -239,7 +239,7 @@
   .chart-legend .vl .amt{color:var(--white);}
   .chart-legend .vl .pc{color:var(--green);min-width:3.2em;text-align:right;}
 
-  /* ---- 统一视觉: 章节标题 / 横向比例条 / 堆叠条 / 迷你柱 ----
+  /* ===== 统一视觉: 章节标题 / 横向比例条 / 堆叠条 / 迷你柱 =====
      budget / forecast / assets / summary / config / list 与图表共用一套语言:
      标题同为「▓ + 大一档青色」, 比例一律是「方形轨道 + 分色填充 + 100% 刻度」,
      不再用 █░ 字符条(字符条的字宽/亮度随字体漂移, 且和柱状图不是同一套颜色语义)。
@@ -280,7 +280,7 @@
   .cat-track i{display:block;height:100%;border-radius:0;}
   .cat-pc{color:var(--green);text-align:right;}
   .cat-amt{color:var(--gray);text-align:right;}
-  /* ---- 类别余额(信封预算) ---- */
+  /* ===== 类别余额(信封预算) ===== */
   /* 命令输出: 类别 / 已分配 / 已支出 / 剩余 / 使用率 —— 五列网格(中文名按列对齐, 不靠空格凑) */
   .cb-table{display:flex;flex-direction:column;gap:2px;margin:6px 0 8px;max-width:680px;font-size:12.5px;}
   .cb-tr{display:grid;grid-template-columns:minmax(4em,1fr) 7.6em 7.6em 7.6em 4.8em;gap:10px;align-items:center;}
@@ -317,7 +317,7 @@
   #c_clear{color:var(--gray);border-color:var(--gray);}
   #c_clear:hover{background:color-mix(in srgb, var(--gray) 18%, transparent);}
 
-  /* ---- input ---- */
+  /* ===== input ===== */
   footer{
     flex:0 0 auto;background:var(--panel);border-top:1px solid var(--border);
     display:flex;align-items:center;padding:8px 14px;gap:8px;
@@ -338,7 +338,7 @@
   }
   #ghost.show{opacity:1;}
 
-  /* ---- modal forms (auxiliary) ----
+  /* ===== modal forms (auxiliary) =====
      所有弹窗共用一套骨架: .mwrap(遮罩) + .mbox(面板)。以前是 9 个 ID 逐个列选择器,
      新增一个弹窗必然漏掉某条规则(宽度/边框/输入框样式/颜色) —— 历史上"弹窗按钮黑字看不见"就是在这个结构上发生的。
      控件 ID 一律 #<名字>Modal + #<名字>_<字段> / #<名字>_ok / #<名字>_cancel。 */
@@ -401,7 +401,7 @@
   .mbtns button.ghost:hover{background:color-mix(in srgb, var(--gray) 18%, transparent);}
   #budgetModal .hint,#investModal .hint{margin-top:12px;}
 
-  /* ---- 「记一笔」的双选项卡: 单笔消费 / 分摊成本 ---- */
+  /* ===== 「记一笔」的双选项卡: 单笔消费 / 分摊成本 ===== */
   #addModal .mtabs{display:flex;gap:8px;margin:0 0 4px;flex-wrap:wrap;}
   #addModal .mtabs .mtab{
     font-family:inherit;font-size:13px;padding:5px 14px;cursor:pointer;border-radius:3px;
@@ -419,7 +419,7 @@
   #addModal label.chk{display:flex;align-items:center;gap:8px;color:var(--white);font-size:13px;margin-top:12px;line-height:1.5;}
   #addModal label.chk input{width:auto;flex:0 0 auto;margin:0;}
 
-  /* ---- 「手动输日期」弹窗: 日期/月份统一为 ISO 文本 + 原生选择器辅助按钮 ---- */
+  /* ===== 「手动输日期」弹窗: 日期/月份统一为 ISO 文本 + 原生选择器辅助按钮 ===== */
   #dateModal label .fmt{color:var(--faint);font-size:11px;margin-left:6px;letter-spacing:.5px;}
   #dateModal .drow{position:relative;display:flex;gap:6px;align-items:stretch;}
   #dateModal .drow > input[type="text"]{flex:1 1 auto;min-width:0;}
@@ -436,7 +436,7 @@
   #dateModal .hint{color:var(--gray);font-size:12px;margin-top:10px;line-height:1.6;}
   #dateModal .hint.bad{color:var(--yellow);}
 
-  /* ---- 三页外壳: 页面导航 / 钱包页 / 设置页 / 终端回显 ----
+  /* ===== 三页外壳: 页面导航 / 钱包页 / 设置页 / 终端回显 =====
      主页的顶层元素不动(只是多了一个 .page-hide 开关); 另两页是独立 <main>, 各自滚动。
      视觉沿用整站语言: 近黑面板 + 1px 暗边框 + 直角方块 + 等宽字体; 颜色一律取主题令牌。 */
   nav.pages{
@@ -936,7 +936,7 @@
    ========================================================================== */
 
 const LS_KEY = "budget_term_v1";
-const APP_VERSION = "v0.2.1";          // 版本号(与 git tag 对应)
+const APP_VERSION = "v0.2.2";          // 版本号(与 git tag 对应)
 /* 备份**格式**版本 —— 与 APP_VERSION(应用版本)是两件事(M7):
      · serializeState() 写它; restoreFromText() 对"比本应用更新"的格式明确拒绝(不猜语义);
      · 旧备份(没有 version 字段)按 v1 处理, 仍然能导入。 */
@@ -947,7 +947,7 @@ const HIST_KEY = "budget_term_hist_v1";
 const HIST_MAX = 200;
 /* 批量粘贴导入的行数上限: 一次粘贴几千行会长时间占用主线程, 也会把撤销快照撑大 */
 const IMPORT_MAX_ROWS = 2000;
-/* ---- 钱包 · 口径 ----
+/* ===== 钱包 · 口径 =====
    钱包 = 付款账户(现金 / 微信 / 支付宝 / 银行卡…), 余额**手动维护**:
      · 余额不参与预算的发放/占用/结转口径, 与预算各自独立(只做对照展示);
      · 余额 = Σ 手动流水(存入 + / 取出 −) − Σ 由该钱包支付的支出, 两者都**只算截至今天**的;
@@ -959,7 +959,7 @@ const IMPORT_MAX_ROWS = 2000;
 const WALLET_NAME_MAX = 24;
 const DEFAULT_WALLET_NAME = "默认钱包";
 const DEFAULT_BUDGET = 1000;          // 每周期总预算(可动用现金总额)
-/* ---- 地点 · 合规边界 ----
+/* ===== 地点 · 合规边界 =====
    只用腾讯地图 JSAPI GL + service 库。本应用是"本地双击"的单文件应用, 属非默认场景:
    SDK URL 需要用户自己的 key, 代码里只保留下面这条**显式占位符模板**:
      https://map.qq.com/api/gljs?v=1.exp&libraries=service&key="请在腾讯位置服务开放平台申请自己的key并替换此占位符"
@@ -973,7 +973,7 @@ const GEO_TIMEOUT_MS = 10000;         // 浏览器定位超时
 const GEO_SDK_TIMEOUT_MS = 8000;      // SDK <script> 加载超时(P1: 失败后不永久缓存)
 const GEO_MAX_PLACE_LEN = 60;         // 地名最大长度(外部返回值一律截断)
 const GEO_CACHE_KEY = "budget_term_geo_v1";  // 上次定位的地名缓存(独立键, 不进账本/备份/撤销栈)
-/* --- 分摊成本(amort)的字段与口径 ---
+/* ===== 分摊成本(amort)的字段与口径 =====
    一笔"分摊成本"= 一次性付出的**总价**(如年费/房租/保险费), 按 **分摊天数** 平均分到每一天。
    记录里各字段的口径(务必与其它命令一致):
      amount     = **每天**分摊到的金额(总价 ÷ 天数) —— 所有"消费口径"的派生(周期占用/
@@ -1020,7 +1020,7 @@ const CHART_TYPES = new Set(["bar","bars","柱","柱状图","柱图","pie","饼"
    不写 = 不叠加(默认行为完全不变); 写了 = 在柱状图上多画一条累计折线。 */
 const CHART_OVERLAY = new Set(["+trend","trend+","叠加","叠加趋势","overlap","withtrend"]);
 
-/* ======================= 颜色表 (单一数据源) =======================
+/* ===== 颜色表 (单一数据源) =====
    终端输出里的颜色以前是散落各处的 "#rrggbb" 字面量(220+ 处), 想换主题就得全文件替换。
    现在统一到这里: 每个名字对应 :root 里的同名 CSS 变量, 启动时读取真实值,
    读不到(无布局/无 CSS 环境, 例如离线测试)就退回下面的字面量默认值。
@@ -1057,7 +1057,7 @@ const PREDEFINED = new Map(DEFAULT_CATEGORIES.map((c,i)=>[c, CAT_PALETTE[i % CAT
 const CUSTOM_CAT_PALETTE = ["#7aa2ff", "#ff8ac4", "#5ce1b9", "#ffc46b",
                             "#b39cff", "#71d8ff", "#ff8f8f", "#a8e063"];
 
-/* ======================= 终端配色主题 =======================
+/* ===== 终端配色主题 =====
    主题只换颜色令牌(见 <style id="themes">), 不动字体 / 字号 / 布局 / 结构:
    终端的样子与操作方式不变, 只是换一套配色去模拟不同系统或软件的终端。
    颜色值一律写在 CSS 里, JS 只登记"名字 → 说明"(不在 JS 里写颜色字面量)。
@@ -1177,7 +1177,7 @@ function syncTheme(){
   return appliedTheme;
 }
 
-/* ---------- 可调投资比例: 运行时读取的消费/投资比率 ---------- */
+/* ===== 可调投资比例: 运行时读取的消费/投资比率 ===== */
 function r6(x){ return Math.round(x*1e6)/1e6; }
 /* 投资金额内部保留 6 位小数: 避免 <0.005 的应投被显示口径(0.00)抹掉后永远无法标记已投。
    UI 一律用 money() 显示 2 位, 只有内部计算/比较用高精度。 */
@@ -1209,7 +1209,7 @@ function invPct(){ return r2(investShare()*100); }         // 15
 function mmPct(){ return r2(rateSplit().mm*100); }         // 13
 function idxPct(){ return r2(rateSplit().idx*100); }       // 2
 
-/* ----------------------------- state ------------------------------------ */
+/* ===== state ===== */
 let state = null;
 function defaultSettings(){
   return { budget: DEFAULT_BUDGET, monthStart:1, weekStart:"mon", thresholds:[80,100],
@@ -1241,7 +1241,7 @@ function loadState(){
   save();             // 启动时把归一化后的 state 落盘(非命令路径; 命令统一走 commit())
   return { dropped:norm.dropped, walletsDropped:wn.dropped };
 }
-/* --- 设置归一化: 手改过的/跨版本导入的 settings 也能安全使用 ---
+/* ===== 设置归一化: 手改过的/跨版本导入的 settings 也能安全使用 =====
    缺失项回落默认值, 非法值(类型错/越界/被写成 null)一律丢弃, 避免后面 [...thresholds] 之类直接抛错。 */
 function normalizeSettings(raw){
   const def = defaultSettings();
@@ -1315,7 +1315,7 @@ function repairDate(v){
   const t = normDateText(v, "date");
   return (t.ok && t.value) ? t.value : null;
 }
-/* --- 记录归一化: 应投额按当前比例重算, 已投金额(含旧版 mmPaid/idxPaid 布尔字段)转成金额制 ---
+/* ===== 记录归一化: 应投额按当前比例重算, 已投金额(含旧版 mmPaid/idxPaid 布尔字段)转成金额制 =====
    关键: 导入备份(restoreFromText)必须和加载 localStorage 走同一套规则, 否则同一份旧文件
    经"导入"和经"浏览器存储"会得到不同结果(旧版已投状态会丢)。无法修复的记录(金额/日期非法)丢弃。
    分摊成本(amort): 备份里 amount 存的仍是**每天**金额(与普通记录同义), 这里只补 amortDays/amortTotal;
@@ -1362,7 +1362,7 @@ function normalizeRecords(raw){
   }
   return { records: out, dropped };
 }
-/* --- 钱包归一化: 加载 localStorage 与导入备份共用(A8/F7) ---
+/* ===== 钱包归一化: 加载 localStorage 与导入备份共用(A8/F7) =====
    钱包: id 必须是正整数(重复/缺失时顺延), 名称去首尾空白/控制字符后非空且 ≤ WALLET_NAME_MAX,
          **同名只留第一个**(命令行用 `$钱包名` 指定, 重名会让"付的是哪个"有歧义); 不合法的钱包整体丢弃并计数。
    流水: 只保留"钱包存在 + 金额 r2 后 ≠ 0"的项; 日期非法回落到创建日/今天。 */
@@ -1431,7 +1431,7 @@ function save(){
   return ok;
 }
 
-/* ===================== 错误处理策略 (M6) =====================
+/* ===== 错误处理策略 (M6) =====
    全应用只有三档; 每个 catch 都必须按其中一档处理, 并在原地用 E1/E2/E3 标注清楚:
      E1 用户可见  —— 影响本次操作的结果: 终端红/黄字提示(命令通道的异常还会被 runCommand 统一播 [ERR])
      E2 可降级    —— 主流程继续、功能受损: 静默但必须留痕, 统一走 errWarn(tag, e) → console.warn
@@ -1444,11 +1444,11 @@ function errWarn(tag, e){
   console.warn("["+tag+"] "+((e && e.message) ? e.message : e));
 }
 
-/* ======================= 撤销 / 重做 (undo / redo) ======================= */
+/* ===== 撤销 / 重做 (undo / redo) ===== */
 const HISTORY_MAX = 200;
 let undoStack = [], redoStack = [];
 function snapshotState(){ return JSON.stringify(state); }
-/* ============ 统一提交点 commit() (H4) ============
+/* ===== 统一提交点 commit() (H4) =====
    背景(H4/F10): "改数据 → save() → refreshHeader()" 原先散落在 20+ 个命令/UI 处理函数里
    (save 25 处、refreshHeader 23 处), 漏写一处就会出现"改了数据但界面没刷新"。
    收口后:
@@ -1526,7 +1526,7 @@ function refreshHistoryUI(){
   const r = document.getElementById("btnRedo"); if(r) r.disabled = !redoStack.length;
 }
 
-/* ============ 本地文件持久化(防刷新/清缓存丢失) ============
+/* ===== 本地文件持久化(防刷新/清缓存丢失) =====
    方式: 导出/导入 .json (全浏览器可用) + 存到本地目录自动写盘
    (File System Access API, 需 Chrome/Edge; 用 IndexedDB 记住所选目录) */
 let dirHandle = null;               // 本地目录句柄(内存, 本次会话)
@@ -1593,7 +1593,7 @@ function restoreFromText(text){
     : "✓ 已从备份恢复 "+state.records.length+" 条记录、"+state.wallets.length+" 个钱包、预算与设置已更新 (可 undo 撤销)。", COLOR.green);
   if(dropped) fsLog("⚠ 其中 "+dropped+" 条记录 / 钱包 / 流水金额或日期无效, 已跳过(其余正常导入)。", COLOR.yellow);
 }
-/* ================= 导入前预览 =================
+/* ===== 导入前预览 =====
    现象: 「导入 .json」直接整份覆盖 state.records, 选错文件就把当前账本换掉(只能事后 undo)。
    做法: 先解析 + 归一化出"导入后会变成什么样"的差异(新增/消失/同编号覆盖), 用确认弹窗列出来,
         用户点「确认覆盖」才真正写; 解析失败/格式过新则当场拒绝, 不进入确认。
@@ -1653,7 +1653,7 @@ function openRestorePreview(text){
   });
 }
 
-/* ---- 通用确认弹窗(浮层互斥走 openOverlay; 只接收纯文本行, 不拼 HTML) ---- */
+/* ===== 通用确认弹窗(浮层互斥走 openOverlay; 只接收纯文本行, 不拼 HTML) ===== */
 let confirmOnOk = null;
 function openConfirm(opts){
   opts = opts || {};
@@ -1685,7 +1685,7 @@ function confirmAccept(){
   if(fn) fn();
 }
 
-/* ================= 批量粘贴导入 =================
+/* ===== 批量粘贴导入 =====
    支持 CSV / TSV / 空格分隔, 每行一条; 列顺序不限(日期/金额靠形状识别, 钱包按名字精确匹配),
    其余单元格按"第一个是类别、后面拼备注"处理。整批一次 mutate = 一步撤销。
    导入是数据加载类动作(与 restoreFromText 同类), 不走命令回灌 —— 因为多行文本无法安全塞进单行命令;
@@ -1836,7 +1836,7 @@ function doBackupDownload(){
   setTimeout(()=>URL.revokeObjectURL(url), 400);
   fsLog("✓ 已下载完整备份 .json (含所有记录/设置)。", COLOR.green);
 }
-/* --- 存到本地目录: 选择目录并立即写入 budget_term_backup.json, 之后每改一次自动写盘 --- */
+/* ===== 存到本地目录: 选择目录并立即写入 budget_term_backup.json, 之后每改一次自动写盘 ===== */
 async function writeToFolder(){
   const dir = dirHandle || await window.showDirectoryPicker({mode:"readwrite"});
   dirHandle = dir;
@@ -1884,7 +1884,7 @@ function refreshAutosaveUI(){
   if(typeof renderInvestBar==="function") renderInvestBar();
 }
 function backupFolderName(){ try{ return dirHandle&&dirHandle.name?dirHandle.name:"本地文件夹"; }catch(e){ /* E3 预期失败: 句柄是宿主对象, 个别环境读 name 会抛 */ return "本地文件夹"; } }
-/* --- IndexedDB: 记住所选目录句柄, 便于刷新后重连 --- */
+/* ===== IndexedDB: 记住所选目录句柄, 便于刷新后重连 ===== */
 function idbOpen(){
   return new Promise((res,rej)=>{
     if(typeof indexedDB==="undefined") return rej(new Error("no indexedDB"));
@@ -1942,7 +1942,7 @@ function armAutoReconnect(){
   window.addEventListener("keydown",guard,{once:false});
 }
 
-/* ----------------------------- date utils ------------------------------- */
+/* ===== date utils ===== */
 function pad2(n){ return String(n).padStart(2,"0"); }
 function fmtY(d){ return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
 function mkYMD(y,m,d){ return y+"-"+pad2(m)+"-"+pad2(d); }
@@ -1952,7 +1952,7 @@ function parseYMD(s){ // 'YYYY-MM-DD' -> {y,m,d}
   return { y:+m[1], m:+m[2], d:+m[3] };
 }
 function todayYMD(){ const n=new Date(); return fmtY(n); }
-/* ---- 「手动输日期」弹窗的统一格式解析 -------------------------------------
+/* ===== 「手动输日期」弹窗的统一格式解析 =====
    目标: 不管用户怎么敲, 一律归一化成与命令 @日期 完全一致的 ISO 写法:
      日期 → YYYY-MM-DD     月份 → YYYY-MM
    宽容接受 2027-8-5 / 2027/8/5 / 2027.8.5 / 20270805 / 2027年8月5日 等写法。
@@ -2083,7 +2083,7 @@ function customCatColor(cat){
 }
 function catColor(cat){ return PREDEFINED.get(cat) || customCatColor(cat); }
 
-/* --------------------------- investment calc ---------------------------- */
+/* ===== investment calc ===== */
 /* 分摊成本记录的读取入口(旧记录没有这两个字段 → 相当于"不分摊"):
      recDays(r)  = 分摊天数(普通消费为 1)
      recTotal(r) = 该笔**付出的总价**(普通消费即 amount)
@@ -2167,7 +2167,7 @@ function money(x){
   return (neg?"-":"")+s;
 }
 
-/* ===================== 投资池：应投货币 / 应投指数 ===================== */
+/* ===== 投资池：应投货币 / 应投指数 ===== */
 /* 未投资部分累加(跨期累计): 每笔记录应投 mm/idx, 已投 moneyInv/indexInv(金额制) */
 function moneyPending(){ return r6(state.records.reduce((s,r)=>s+Math.max(0,(r.mm||0)-(r.moneyInv||0)),0)); }
 function indexPending(){ return r6(state.records.reduce((s,r)=>s+Math.max(0,(r.idx||0)-(r.indexInv||0)),0)); }
@@ -2185,7 +2185,7 @@ function recStatus(r){
   if(!(r.moneyInv||0) && !(r.indexInv||0)) return {t:"未投", c:COLOR.gray};
   return {t:"部分", c:COLOR.yellow};
 }
-/* ===================== 窗口统计（消费口径的唯一入口） =====================
+/* ===== 窗口统计（消费口径的唯一入口） =====
    分摊成本让"一条记录"不再等于"一天": 一笔分摊横跨 recDays() 天, 每天都该计入消费。
    下面这四个函数是**所有**按日期统计消费的地方(report 期快照/今日快照/列表/总结/导出)的唯一入口,
    别在任何地方再写一遍 `filter(r=>r.date在区间内).reduce(s+r.amount)` —— 那正是本缺陷的来源
@@ -2388,7 +2388,7 @@ function periodSnapshot(p){
            mm, idx, invest, usedUnits, ratio };
 }
 
-/* ====================== 类别余额 / 信封预算 ======================
+/* ===== 类别余额 / 信封预算 =====
    "账户余额"回答钱在哪里, "类别余额"回答钱准备做什么: 把**当期可消费额度**
    (当期预算 × N%)切给若干类别。切分只是计划, 不转账、不动可用余额、不影响占用口径 —— 
    所以这里所有的数字都是**消费口径**(元), 不与"占用 = 消费 ÷ N"混用。
@@ -2456,7 +2456,7 @@ function catDotLine(a){
   return [{t:a.cat+"：", c:COLOR.gray}, {t:"●", c:a.dot}, {t:a.text, c:COLOR.white}];
 }
 
-/* =========================== rendering helpers ========================== */
+/* ===== rendering helpers ===== */
 const term = document.getElementById("term");
 const catlistEl = document.getElementById("catlist");
 
@@ -2477,7 +2477,7 @@ function line(segs){ // segs: string | [{t,c,cls,node}]
 }
 function blank(){ line(""); }
 
-/* ===================== 统一的"标签 : 值"行渲染器 =====================
+/* ===== 统一的"标签 : 值"行渲染器 =====
    以前总结/燃尽/资产/配置各写一套(rows 数组 + padEnd(24)、两份逐字节相同的 row() 闭包 + padEnd(22)、
    配置页手写空格), 列宽互不相同; 现在全部走 kvRow(), 列宽按当前窗口宽度自适应。 */
 const KV_MIN = 14, KV_MAX = 24;      // 标签列宽(字符): 窄窗口也能让数值留在同一行
@@ -2520,7 +2520,7 @@ function kvRow(key, value, width, color, glow){
   return row;
 }
 
-/* ===================== 统一"图形块" =====================
+/* ===== 统一"图形块" =====
    budget / forecast / assets / summary / config / list 与图表共用一套视觉语言。
    全部是 DOM 元素(不是图片): 数字仍在可复制的文本里, 图形只负责"一眼看出比例/构成"。
      sectionHead() 章节标题 —— 「▓ + 大一档青色 + 灰色副标题」, 与图表章节同款
@@ -2809,7 +2809,7 @@ function alertWord(ratio){
   return {t:"预算内 ✓", c:COLOR.green};
 }
 
-/* ============ 红黄绿"实心圆点"指示器 (规则与原预警阈值一致, 不闪烁) ============
+/* ===== 红黄绿"实心圆点"指示器 (规则与原预警阈值一致, 不闪烁) =====
    绿: 未达最低阈值 → 显示"剩余 X%";  黄: 达到最低阈值 → "接近上限 X%";
    红: 达到最高阈值(默认100) → "已超额 X%";  灰(n): 未设置额度 */
 function ratioDot(ratio){
@@ -2845,9 +2845,9 @@ function dotPair(label, info){
   return box;
 }
 
-/* ============================== input / dispatch ========================= */
+/* ===== input / dispatch ===== */
 const input = document.getElementById("cmdline");
-/* ======================= 命令登记表 (单一数据源) =======================
+/* ===== 命令登记表 (单一数据源) =====
    M1 修复: 命令清单以前在三个地方各自维护 —— dispatch() 的 switch(含各别名)、
    HELP_LINES(help 输出)、CMD_WORDS(Tab 补全) —— 于是不断出现漂移:
    `config`/`settings` 能用但 help 里查不到; 别名只在 dispatch 里存在; 补全词又各自抄一份。
@@ -3129,7 +3129,7 @@ function dispatch(cmd, tokens){
 }
 
 
-/* ============================== config =================================
+/* ===== config =====
    「配置预算」「配置投资比例」不再是散落的设置入口, 统一收进 config:
      config                      查看当前配置(原 showSettings 输出)
      config set budget <金额>     设默认周期预算(各期生效)
@@ -3153,7 +3153,7 @@ function setPeriodBudget(n){
   state.settings.periodBudget[p.start] = v;
   return true;
 }
-/* ---------------------- 周期设置的唯一入口 ----------------------
+/* ===== 周期设置的唯一入口 =====
    以前周期只能从命令行改(`set period` / `set periodstart`), 界面上的「配置」页看不到也改不了;
    现在命令、设置页「周期持续时间」卡与「配置周期」弹窗共用下面这几个 setter, 天数(lengthDays)一律由起止日期推导:
      · periodSetDays(n)         → 滚动 N 天(N 只接受 2~90, 快捷写法)
@@ -3399,7 +3399,7 @@ function doConfig(tokens){
 }
 
 
-/* ------------------------------- set ----------------------------------- */
+/* ===== set ===== */
 /* 月起始日的唯一校验入口: 1 / natural / 自然月 = 自然月; 其余必须是 1~28 的整数 */
 function monthStartSet(raw){
   const v = String(raw==null?"":raw).toLowerCase();
@@ -3543,7 +3543,7 @@ function doSet(tokens){
   }
 }
 
-/* ------------------------------- budget -------------------------------- */
+/* ===== budget ===== */
 /* 配置预算: budget set <金额>=仅改当期; budget default <金额>=以后各期; budget reset=取消当期覆盖 */
 function doBudget(tokens){
   const sub = (tokens[0]||"").toLowerCase();
@@ -3800,7 +3800,7 @@ function showLedgerBudget(){
   line([{t:" 设置预算即切回预算模式: config set budget <金额>   或   budget default <金额>",c:COLOR.gray}]);
   blank();
 }
-/* ====================== 类别余额(命令层) ======================
+/* ===== 类别余额(命令层) =====
    set category                     查看类别余额表
    set category 餐饮 400 交通 300    一次配置多个类别(原子: 任一对不合法则整体不改)
    set category 餐饮 400 nowarn     只对"该类别超额提示"静默(nowarn|silent|静默); 不写 = 恢复提示
@@ -3952,7 +3952,7 @@ function doSetCategory(args){
   printCategoryBudget();
 }
 
-/* ===================== 地点 place =====================
+/* ===== 地点 place =====
    目标: 记账时自动带出**行政区地名**, 也允许手动填写; 只存地名字符串, 不存坐标。
    合规: 只接腾讯地图 JSAPI GL (service 库) 的 TMap.service.Geocoder; 不手写 fetch、
         不用任何境外/无资质地图源。key 由用户自己申请并写进本地 settings, 代码只有占位符。
@@ -3999,7 +3999,7 @@ function doPlace(tokens){
         {t:cleared?" 的地点":" 地点 → ",c:COLOR.gray},
         {t:cleared?"":rec.place,c:COLOR.cyan}]);
 }
-/* ---------- WGS-84 → GCJ-02 (浏览器定位坐标 → 腾讯地图坐标系) ----------
+/* ===== WGS-84 → GCJ-02 (浏览器定位坐标 → 腾讯地图坐标系) =====
    纯本地换算, 不发请求; 境外坐标不做偏移。 */
 function geoTransformLat(x,y){
   let ret = -100.0+2.0*x+3.0*y+0.2*y*y+0.1*x*y+0.2*Math.sqrt(Math.abs(x));
@@ -4130,7 +4130,7 @@ function geoReverse(lat,lng){
     return { place, district: districtFromAddressComponent(ac) || districtOf(place) };
   });
 }
-/* ============ 启动预热 ============
+/* ===== 启动预热 =====
    旧模型: 每笔 add 后异步定位 → 结果回来再回填记录。用户实测"定位晚于数据落盘",
      派生出 id 复用 / undo 吞掉地名 / 期间切模式 等一串竞态。
    新模型: **打开时只申请一次定位**; 结果只写内存 + 独立 localStorage 缓存 + 左上角 badge。
@@ -4290,7 +4290,7 @@ function primeGeoLocation(force){
 function currentGeoPlace(){
   return (state && state.settings.geoMode==="auto") ? geoCache.place : "";
 }
-/* ---------- 设置页「地点与地图 Key」卡片 (UI 一律回灌命令, H5 双通道对称) ----------
+/* ===== 设置页「地点与地图 Key」卡片 (UI 一律回灌命令, H5 双通道对称) =====
    主页「地点 ▾」下拉已移除(同「配置 ▾」, 功能在设置页), 本函数只留左上角 badge 的状态同步。 */
 const GEO_COMMANDS = { auto:"config set geo auto", manual:"config set geo manual" };
 function refreshGeoUI(){
@@ -4347,7 +4347,7 @@ function submitGeoPlace(){
   runCommand("place "+id+" "+arg);
 }
 
-/* ------------------------------- add ----------------------------------- */
+/* ===== add ===== */
 function validateCategory(cat){
   const c = String(cat||"").trim();
   if(!c){ line([{t:"类别不能为空。例: add 50 餐饮 午餐",c:COLOR.yellow}]); return null; }
@@ -4359,8 +4359,10 @@ function validateCategory(cat){
 function doAdd(tokens){
   if(!tokens.length){ line([{t:"用法: add <金额> <类别> [备注..] [@日期] [#地点] [$钱包]   例 add 50 餐饮 午餐",c:COLOR.yellow}]); return; }
   const {tokens:rest, date:rawDate, place:rawPlace, wallet:rawWallet} = splitRecordArgs(tokens);
-  const amt = numeric(rest[0]);
-  if(amt==null||amt<=0){ line([{t:"金额无效。例 add 50 餐饮 午餐",c:COLOR.yellow}]); return; }
+  /* 金额统一走 parseAmount: 千分位(1,200)可填, r2 后不足 ¥0.01(0.001)当场拒绝。
+     旧写法 numeric + amt<=0 会把 0.001 落成一条 ¥0.00 的空记录, 也拒绝千分位。 */
+  const amt = parseAmount(rest[0]);
+  if(amt==null){ line([{t:"金额无效。例 add 50 餐饮 午餐",c:COLOR.yellow}]); return; }
   const cat = validateCategory(rest[1]);
   if(!cat) return;
   const note = rest.slice(2).join(" ");
@@ -4405,14 +4407,20 @@ function doAdd(tokens){
   }
   // 定位在 boot 时已预热完毕, 记账只同步取缓存; 此处不再发起任何异步请求
 }
-function makeRecord(amount, category, note, date, amortDays){
+/* 记录 id 的唯一分配器: 只有这里推进 state.seq, 新增记录一律经 makeRecord 取号。
+   加载 / 导入时 state.seq 由 normalize 统一抬到 max(备份 seq, 记录最大 id), 不会与历史编号撞号。 */
+function allocRecordId(){
   state.seq += 1;
+  return state.seq;
+}
+function makeRecord(amount, category, note, date, amortDays){
+  const id = allocRecordId();
   const days = (isFinite(amortDays) && amortDays>1) ? Math.round(amortDays) : 1;
   // 分摊成本: 记 "每天" 的金额, 投资按**总价**(每天 × 天数)一次性算 —— 不分摊
   const total = r2(amount);                       // amount 传进来的是"总价"(普通消费即金额本身)
   const daily = days>1 ? r2(total/days) : total;
   const inv = investOf(total);
-  return { id:state.seq, amount:daily, category, note, place:"", date,
+  return { id, amount:daily, category, note, place:"", date,
            wallet:0,                      // 付款钱包 id(由调用方在落账前指定; 0 = 未指定)
            amortDays:days, amortTotal:total,
            mm:inv.mm, idx:inv.idx, moneyInv:0, indexInv:0, created: todayYMD() };
@@ -4427,7 +4435,7 @@ function amortSplitLine(r){
             ? {t:"   (投资按总价记一次: 应投货币 ¥"+money(r.mm)+" + 指数 ¥"+money(r.idx)+", 不再分摊)",c:COLOR.gray}
             : {t:"   (仅记账模式: 只摊消费, 不计应投)",c:COLOR.gray}];
 }
-/* ------------------------------ amort ---------------------------------- */
+/* ===== amort ===== */
 /* 分摊成本: amort <总价> <天数> <类别> [备注..] [@开始日期]
    把一次性付掉的总价按天数平均分到每天(计入每日消费口径), 而投资**只按总价记一次**。
    天数写成 `<N>月` / `<N>m` 时按每月 AMORT_DAYS_UNIT 天折算(口径可预期, 不随日历漂移)。 */
@@ -4448,8 +4456,8 @@ function amortUsage(){ return "用法: amort <总价> <天数> <类别> [备注.
 function doAmort(tokens){
   if(tokens.length < 3){ line([{t:amortUsage(),c:COLOR.yellow}]); return; }
   const {tokens:rest, date:rawDate, place:rawPlace, wallet:rawWallet} = splitRecordArgs(tokens);
-  const total = numeric(rest[0]);
-  if(total==null || total<=0){ line([{t:"总价无效。例 amort 3000 365 房租 年付",c:COLOR.yellow}]); return; }
+  const total = parseAmount(rest[0]);            // 与 add / 弹窗同一金额口径(千分位可填, <¥0.01 拒绝)
+  if(total==null){ line([{t:"总价无效。例 amort 3000 365 房租 年付",c:COLOR.yellow}]); return; }
   const d = parseDaysToken(rest[1]);
   if(!d){ line([{t:"分摊天数无效(需 ≥ "+AMORT_MIN_DAYS+" 天, 可写 12月)。",c:COLOR.yellow}]); return; }
   if(!Number.isInteger(d.days) || d.days<AMORT_MIN_DAYS || d.days>AMORT_MAX_DAYS){
@@ -4498,7 +4506,7 @@ function doAmort(tokens){
   }
 }
 
-/* ============================ recur (经常性支出) ============================
+/* ===== recur (经常性支出) =====
    一次录入"每隔一段时间付一次、持续一段时间"的支出(房租/会员/订阅/话费…)。
    两种落账方式(用户勾选「自动分摊成本到每天」决定):
      · 不分摊 → 生成 **N 笔独立记录**(每笔 = 一次扣款, 日期 = 各扣款日) —— 与 add 完全同构,
@@ -4609,7 +4617,7 @@ function recurUsage(){
 function doRecur(tokens){
   if(tokens.length < 4){ line([{t:recurUsage(),c:COLOR.yellow}]); return; }
   const {tokens:rest, date:rawDate, place:rawPlace, wallet:rawWallet} = splitRecordArgs(tokens);
-  const amt = numeric(rest[0]);
+  const amt = parseAmount(rest[0]);              // 与 add / 弹窗同一金额口径(千分位可填, <¥0.01 拒绝)
   const cat = validateCategory(rest[1]);
   if(!cat) return;
   const span = parseRecurSpan(rest[2]);
@@ -4623,7 +4631,7 @@ function doRecur(tokens){
   const note = rest.slice(4).filter(t=>!isSplitTok(t)).join(" ");
   const date = cleanDateStr(rawDate);
   if(!date){ line([{t:"日期无效，格式 @YYYY-MM-DD",c:COLOR.yellow}]); return; }
-  if(amt==null || !(r2(amt)>0)){ line([{t:"金额无效。例 recur 100 房租 12月 月 @2027-09-01",c:COLOR.yellow}]); return; }
+  if(amt==null){ line([{t:"金额无效。例 recur 100 房租 12月 月 @2027-09-01",c:COLOR.yellow}]); return; }
   const wid = pickWalletId(rawWallet);   // 整批记录由同一个钱包付款; 钱包不存在则一笔都不生成
   if(wid==null) return;
   const plan = recurPlan({ amount:amt, durValue:span.n, durUnit:span.unit, freq, start:date, split });
@@ -4677,7 +4685,7 @@ function doRecur(tokens){
   }
 }
 
-/* ============================ wallet (钱包, ) ============================
+/* ===== wallet (钱包, ) =====
    钱包 = 付款账户, 余额**手动维护**(存入 / 取出), 记支出时选一个钱包付款 —— 钱包页与命令行同一通道。
    口径(三个数字, 三把尺子, 不要混用):
      · 余额   = Σ 手动流水(存入 + / 取出 −) − Σ 由它支付的支出(**总价**, 付款口径), 只算**截至今天**的;
@@ -4874,8 +4882,10 @@ function walletAdd(rest){
   if(findWalletByName(name)){ line([{t:"已有同名钱包「"+name+"」, 请换一个名字(或先用 wallet name 重命名)。", c:COLOR.yellow}]); return; }
   let init = 0, note = "";
   if(rest.length>1){
-    const n = numeric(rest[1]);
-    init = (n!=null && n>=0) ? r2(n) : NaN;
+    /* 初始金额允许 0(不填也是 0), 其余走 parseAmount: 千分位可填, 负数/不足 ¥0.01 拒绝 */
+    const zero = numeric(String(rest[1]).replace(/[,，\s]/g,"")) === 0;
+    const n = zero ? 0 : parseAmount(rest[1]);
+    init = (n!=null) ? r2(n) : NaN;
     if(!isFinite(init)){ line([{t:"初始金额无效(需为 ≥ 0 的数字, 不填 = 0)。"+usage, c:COLOR.yellow}]); return; }
     note = rest.slice(2).map(unescapeArg).join(" ");   // 备注按原意入库(弹窗回灌的 \# / \@ 前缀在这里还原)
   }
@@ -5025,7 +5035,7 @@ function doWallet(tokens){
   walletUsage();
 }
 
-/* ------------------------------- list ---------------------------------- */
+/* ===== list ===== */
 function addSeg(div, s){
   if(s.node){ div.appendChild(s.node); return; }      // Canvas 图标段(地点准星)
   const sp=document.createElement("span");
@@ -5086,6 +5096,11 @@ function renderRecordRow(r, opts){
   if(wName){
     const wTxt = "  ["+wName+"]";
     for(const s of (hl ? hlSegs(wTxt, COLOR.gray, hl) : [{t:wTxt, c:COLOR.gray}])) addSeg(d,s);
+  }
+  /* 录入日(created): 与记账日不同(补记 / 预记)时才显示, 让"哪天录的"有唯一读取点; 同日不添噪音 */
+  if(r.created && r.created !== r.date){
+    const cTxt = "  · 创建:"+r.created;
+    for(const s of (hl ? hlSegs(cTxt, COLOR.gray, hl) : [{t:cTxt, c:COLOR.gray}])) addSeg(d,s);
   }
   addSeg(d,{t:"  ", c:COLOR.gray});
   const b = document.createElement("button"); b.type="button"; b.className="tbtn";
@@ -5149,7 +5164,7 @@ function renderRecordRow(r, opts){
   refresh();   // 初始化行内状态
   term.appendChild(d);
 }
-/* ---- 日期条件解析(抽成单一实现, list 与 search 共用) ----
+/* ===== 日期条件解析(抽成单一实现, list 与 search 共用) =====
    `@2027-08-18` / `@2027-08` / `@today` / `@period` / `@month` 以及中文关键字
    (`今日` / `本周期` / `本月`) 都归一到三种结果之一:
      {kind:"date",  date}   只看这一天
@@ -5263,7 +5278,7 @@ function doList(tokens){
   for(const r of rows){ renderRecordRow(r); }
   blank();
 }
-/* ============================== search ==========================
+/* ===== search =====
    一个入口覆盖「类别 / 编号 / 关键词 / 金额 / 日期」, 命令行与工具栏搜索框共用:
      search 餐饮               类别 / 备注 / 地点 任一处命中
      search 午餐 餐饮           多个关键词必须同时命中(AND; 每个词可命中任一文本字段)
@@ -5509,8 +5524,8 @@ function doUpdate(tokens){
   const rec = state.records.find(r=>r.id===id);
   if(!rec){ line([{t:"未找到 #"+id,c:COLOR.yellow}]); return; }
   const {tokens:rest, date:rawDate, place:rawPlace, wallet:rawWallet} = splitRecordArgs(tokens.slice(1));
-  const amt = numeric(rest[0]);
-  if(amt==null||amt<=0){ line([{t:"金额无效",c:COLOR.yellow}]); return; }
+  const amt = parseAmount(rest[0]);              // 与 add / 弹窗同一金额口径(千分位可填, <¥0.01 拒绝)
+  if(amt==null){ line([{t:"金额无效",c:COLOR.yellow}]); return; }
   const cat = validateCategory(rest[1]); if(!cat) return;
   const note = rest.slice(2).join(" ");
   /* $钱包 不写 = 不改付款钱包; 写了但不存在 → 整条 update 中止(先校验再改, 不留半更新) */
@@ -5606,7 +5621,7 @@ function doPayFull(rest){
   for(const k of kinds) investFullRun(k);
 }
 
-/* ----------------------------- summaries ------------------------------- */
+/* ===== summaries ===== */
 /* 窗口统计的唯一实现在"窗口统计"分区(collectWindow / investTotalsOf),
    这里只放 summary 命令本身 —— 别再复制一份窗口求和。 */
 /* 总结报告渲染。表里的"预算行"(本期发放/占用/结余/累计余额)按**窗口覆盖的记账周期合计**算
@@ -5783,7 +5798,7 @@ function doSummary(tokens){
   printSummaryReport(win, name+tag, {isDay, catFilter:cat});
 }
 
-/* ============================ 图表总结 ============================
+/* ===== 图表总结 =====
    把 日 / 周 / 周期 / 自然月 的预算情况画成柱状图与饼图, 并给出自动分析与结论。
    口径纪律(§2.6 / F13): 窗口一律来自 resolveWindow(), 金额一律来自 collectWindow(),
    柱状图的每个桶也单独走 collectWindow(桶起, 桶止, 类别) —— 分摊成本按"落在桶内的天数"计入,
@@ -5960,7 +5975,7 @@ function renderPieChart(box, win){
   }
   box.append(pie, legend);
 }
-/* ===================== 趋势线(折线) =====================
+/* ===== 趋势线(折线) =====
    口径: 折线一律是**累计口径**(与柱状的"每桶"不同) —— 按桶顺序累加消费与参考额度。
    · 按时间段(week / month / period / @日期): 累计消费 vs 累计参考额度(burn-up, 一眼看会不会超支)
    · 单日窗口没有时间维度(按类别分桶): 画**累计占比**(Pareto 曲线)
@@ -6252,7 +6267,7 @@ function doReport(tokens){
   renderChartBody(win, name, isDay, p.cat, "both", {hideMeta:true, skipCore:true, overlay:p.overlay});
 }
 
-/* ------------------------------ export --------------------------------- */
+/* ===== export ===== */
 /* P2 B-19: 用户输入(类别/备注/地点)原样拼进 Markdown 会破坏结构(**、#、[]、| 等); 导出 md 时转义 */
 function escapeMd(s){
   return String(s==null?"":s).replace(/([\\`*_\[\]#<>|~])/g, "\\$1");
@@ -6344,14 +6359,15 @@ function csvCell(v){
   return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
 }
 function buildLedgerCsv(){
-  const head = ["id","date","category","amount","amortDays","amortTotal","note","place","wallet","mm","idx","moneyInv","indexInv"];
+  /* created(录入日) 追加在末列: 补记/预记时与 date 不同, 供对账追溯; 末尾追加不改变既有列序。 */
+  const head = ["id","date","category","amount","amortDays","amortTotal","note","place","wallet","mm","idx","moneyInv","indexInv","created"];
   const rows = state.records.slice().sort((a,b)=> a.date<b.date ? -1 : (a.date>b.date ? 1 : a.id-b.id));
   const out = [head.join(",")];
   for(const r of rows){
     out.push([
       r.id, r.date, r.category, money(r.amount), recDays(r), money(recTotal(r)),
       r.note||"", r.place||"", walletNameOf(r.wallet)||"",
-      r6(r.mm||0), r6(r.idx||0), r6(r.moneyInv||0), r6(r.indexInv||0)
+      r6(r.mm||0), r6(r.idx||0), r6(r.moneyInv||0), r6(r.indexInv||0), r.created||""
     ].map(csvCell).join(","));
   }
   return "\uFEFF"+out.join("\r\n")+"\r\n";
@@ -6425,7 +6441,7 @@ function showSettings(){
   blank();
 }
 
-/* ======================= 燃尽预测 (burn rate) ======================= */
+/* ===== 燃尽预测 (burn rate) ===== */
 function forecastData(){
   const st = periodSnapshot();
   const p = st.p, B = st.B;
@@ -6510,7 +6526,7 @@ function doForecast(){
   blank();
 }
 
-/* ======================= 资产看板 & 收益模拟 ======================= */
+/* ===== 资产看板 & 收益模拟 ===== */
 function fv(P, rate, years){ return P * Math.pow(1 + rate, years); }
 /* 注: 字符曲线 sparkline(▁▂▃▄▅▆▇█)已被 miniBars 取代 —— 字符曲线
    的高度取决于字体, 与柱状图不是同一套颜色/比例语义, 且窄屏会折行。留着就是死代码, 已删除。 */
@@ -6562,7 +6578,7 @@ function doAssets(tokens){
   blank();
 }
 
-/* ============================ UI plumbing =============================== */
+/* ===== UI plumbing ===== */
 /* 提示符的唯一实现(L3 收口): 页脚与每条命令回显共用同一个构造器。
    以前页脚是 HTML 分片(<b>user</b>@<span class="pwd">budget</span>:~$)、回显是整串字面量,
    两处颜色/字号/分段各写一套 —— 改一处另一处就漂移。现在文字来自 PROMPT_* 常量,
@@ -6868,13 +6884,24 @@ function openEdit(r){
   openOverlay("addWrap");
   document.getElementById("add_amt").focus();
 }
+/* 类别候选的可靠重建:
+   现象——datalist 被清空重建后, 已聚焦的输入框可能仍拿着旧候选缓存, 下拉候选不再弹出;
+   原因——只写 value 的 option 在部分内核里不会进入候选, 而 list 属性不会随 options 变化自动重收;
+   修复——每个 option 同时写 value / label / textContent, 重建后把引用 catlist 的输入框逐个重新绑定 list,
+   强制浏览器重收候选。三个面板与设置页筛选框共用一份 datalist, 所以一并重绑。 */
 function refreshCatlist(){
   const d=document.getElementById("catlist"); d.innerHTML="";
   for(const c of knownCategories()){       // P1 B-13: 记录里的自定义类别也进下拉(导入备份不再丢)
-    const o=document.createElement("option"); o.value=c; d.appendChild(o);
+    const o=document.createElement("option"); o.value=c; o.label=c; o.textContent=c; d.appendChild(o);
+  }
+  /* 重新绑定: 重建 options 后浏览器不会自动重收已聚焦输入框的候选, 必须先解绑再绑回去 */
+  for(const el of document.querySelectorAll('input[list="catlist"]')){
+    el.removeAttribute("list");
+    void el.offsetWidth;                   // 强制重排, 让浏览器丢弃上一批候选缓存
+    el.setAttribute("list", "catlist");
   }
 }
-/* ---- 配置预算面板 ----
+/* ===== 配置预算面板 =====
    拆成 fillBudgetModal()(按当前 state 回填表单) + openOverlay()。
    设置页的「周期预算」卡挂载同一个面板(只回填、不开遮罩, 见 SETTING_CARDS);
    openBudgetModal() 只是"以浮层打开"的程序化入口(主页已无「配置 ▾」, UI 不再调用它)。 */
@@ -6902,7 +6929,7 @@ function openBudgetModal(){
   document.getElementById("b_amt").focus();
 }
 function closeBudgetModal(){ document.getElementById("budgetWrap").classList.remove("open"); }
-/* ---- 配置投资比例面板(常驻在设置页「投资比例」卡; 这里只是弹出宿主) ----
+/* ===== 配置投资比例面板(常驻在设置页「投资比例」卡; 这里只是弹出宿主) =====
    保存时回灌 `config set invest <pct>`,
    输出即 config 的当前配置表(不另写确认文案)。 */
 function fillInvestModal(){
@@ -6915,7 +6942,7 @@ function openInvestModal(){
   document.getElementById("i_pct").focus();
 }
 function closeInvestModal(){ document.getElementById("investWrap").classList.remove("open"); }
-/* ---- 配置周期面板(; 常驻在设置页「周期持续时间」卡, 这里只是弹出宿主) ----
+/* ===== 配置周期面板(; 常驻在设置页「周期持续时间」卡, 这里只是弹出宿主) =====
    · 起止日期是唯一输入: 周期天数 = 截止日 − 起始日 + 1, 输入即算、即时显示(不另设"天数"输入框);
    · 按月模式把起止日交回 monthStart 规则(输入框只读), 保存回灌 `config set period natural`;
    · 自定义模式保存回灌**一条** `config set period <起> <止>` —— 与命令行同一条通道, 一步撤销。
@@ -6984,7 +7011,7 @@ function savePeriodModal(){
   closePeriodModal();
   runCommand("config set period "+r.start+" "+r.end);
 }
-/* ---- 配置类别余额弹窗 ----
+/* ===== 配置类别余额弹窗 =====
    每行: [色块] 类别 [提示超额勾选] [数字输入] [浅色: 可配置余额] [占比]
    · 勾选框(默认勾选) = 该类别是否提示超额; 取消后顶栏/budget 不再出现它, 明细里标「静默」;
    · 输入框后的浅色数字 = 总可用余额 − 已配置类别余额(按当前输入实时算) —— 就是"还能再分多少";
@@ -7114,8 +7141,8 @@ function updateInvestHint(){
   const el = document.getElementById("i_hint");
   if(!el) return;
   const inp = document.getElementById("i_pct");
-  const typed = numeric(inp && inp.value);
-  const inv = (typed==null || typed<0 || typed>INVEST_MAX_PCT) ? invPct() : typed;
+  const typed = parsePercent(inp && inp.value, 0, INVEST_MAX_PCT);   // 与保存同一口径(80% 也认)
+  const inv = (typed==null) ? invPct() : typed;
   const consume = r6(1 - inv/100);
   const okRange = (consume>=0.5 && consume<=1);
   const sp = rateSplit();
@@ -7142,8 +7169,8 @@ function updateDailyHint(){
   const el = document.getElementById("b_daily_hint");
   if(!el) return;
   const typedRaw = document.getElementById("b_daily").value;
-  const typed = numeric(typedRaw);
-  const useTyped = (typed!=null && typed>0);
+  const typed = parseAmount(typedRaw);           // 与保存同一口径(千分位可填; 保存会被拒的 0.001 也不预览)
+  const useTyped = (typed!=null);
   const db = useTyped ? typed : state.settings.dailyBudget;
   const ts = todaySnapshot();
   if(typeof db==="number" && db>0){
@@ -7243,7 +7270,7 @@ function submitRecur(){
 function quote(s){ return '"'+String(s).replace(/\\/g,"\\\\").replace(/"/g,'\\"')+'"'; }
 function alertModal(msg){ const old=document.getElementById("add_ok").textContent; document.getElementById("add_ok").textContent=msg; setTimeout(()=>{document.getElementById("add_ok").textContent="确认";},1400); }
 
-/* ---- 浮层互斥 ----
+/* ===== 浮层互斥 =====
    现象: 点第二个下拉时 toggleDd() 只 toggle 自己并 stopPropagation, document 的"点空白收起"
         不会执行 → 多个下拉/弹窗同时叠在页面上(互相遮挡)。
    规则: 全局同时最多一个浮层 open —— 打开任一下拉/弹窗前, 先关掉其它所有浮层。
@@ -7318,7 +7345,7 @@ function bindToolbar(){
   });
   restoreLocalHandleQuiet(); // 尝试重连上次选择的本地目录(若权限仍在)
 }
-/* ---- 范围下拉: 「消费列表」与合并后的「总结与图表」共用一套开合/选范围逻辑 ----
+/* ===== 范围下拉: 「消费列表」与合并后的「总结与图表」共用一套开合/选范围逻辑 =====
    现象: 以前四个总结按钮各拼一条固定命令, 图表又另有一个下拉, 选范围与手动输日期只在 list 里有。
    原因: 两套下拉 = 两套行为, 且"先选日期再输出"只有列表能用(F1 横向重复)。
    修复: 统一 data-range + onRangeMenuItem(kind, target); target 决定拼 list 还是 report 命令,
@@ -7345,7 +7372,7 @@ function onRangeMenuItem(kind, target){
   runCommand(cmd);
   scrollBottom();
 }
-/* ---- 手动输入日期/月份查看 ----
+/* ===== 手动输入日期/月份查看 =====
    两个输入框统一为 ISO 文本: 日期 YYYY-MM-DD、月份 YYYY-MM(与命令 @日期 一致),
    旁边 📅 仍可调原生日历/月份选择器, 选完同样回填成统一格式。 */
 const DATE_HINT = "格式统一: 日期 YYYY-MM-DD、月份 YYYY-MM（等同命令 @2027-08-18 / @2027-08）；填日期 → 只看当天/只出当天总结，只填月份 → 看整月/整月总结，两个都填则优先日期。";
@@ -7539,7 +7566,7 @@ function bindModal(){
   document.getElementById("c_clear").addEventListener("click", clearCatBudgets);
   document.getElementById("catWrap").addEventListener("click",(e)=>{ if(e.target.id==="catWrap") closeCatModal(); });
 }
-/* ===================== Tab 命令补全 ===================== */
+/* ===== Tab 命令补全 ===== */
 /* M1: 补全词同样由 COMMANDS 派生(主名在前, 别名在后), 不再手抄一份 */
 const CMD_WORDS = [...new Set([...COMMAND_NAMES, ...Object.keys(CMD_ALIAS)])];
 function recordIds(){ return state.records.map(r=>String(r.id)); }
@@ -7705,7 +7732,7 @@ function tabHint(names){
         {t:"   (继续按 Tab 循环, Enter 执行)", c:COLOR.gray}]);
   scrollBottom();
 }
-/* ---- 输入框淡色“将输入”提示(ghost): 唯一候选时显示待补字符 ---- */
+/* ===== 输入框淡色“将输入”提示(ghost): 唯一候选时显示待补字符 ===== */
 let ghostSuffixCache = null;
 function currentGhostSuffix(value){
   const info = completionCandidates(value);
@@ -7854,7 +7881,7 @@ function bindSearch(){
     scrollBottom();
   });
 }
-/* ============================ 三页外壳 ============================
+/* ===== 三页外壳 =====
    页面 = 主页(原终端界面) / 钱包 / 设置, 同一时间只显示一页:
      · 主页的五个顶层元素(顶栏 / 工具栏 / 理财条 / 终端 / 输入行)用 .page-hide 收起, 另两页是独立的
        <main> —— 主页"即当前页面", 原有 DOM 一个 id 都没动, 既有弹窗 / 下拉 / 命令行照常工作;
@@ -7929,7 +7956,7 @@ function afterPageCommand(before, lines0){
   if(currentPage==="settings" && snapshotState()!==before) fillSettingsCards();
 }
 
-/* ---- 「记一笔」三个面板的支付钱包下拉(单一实现) ----
+/* ===== 「记一笔」三个面板的支付钱包下拉(单一实现) =====
    第一项 = 默认钱包, 其余钱包按名称列出。空值 / 默认钱包 都表示"用默认钱包付款", 提交时不带 $ 参数 ——
    所以不选钱包时回灌的命令字符串保持原样(老用法、老脚本、撤销栈都不受影响)。 */
 const WALLET_SELECTS = ["add_wallet","add_amort_wallet","add_recur_wallet"];
@@ -7981,7 +8008,7 @@ function updateAddHint(){
   el.textContent = f ? walletShortText(f) : "";
 }
 
-/* ---- 钱包页: 全部按当前 state 现算(数据只从 walletRows()/walletLedger() 取, 与 wallet 命令同源) ---- */
+/* ===== 钱包页: 全部按当前 state 现算(数据只从 walletRows()/walletLedger() 取, 与 wallet 命令同源) ===== */
 function walletColor(i){ return CAT_PALETTE[i % CAT_PALETTE.length]; }
 function walletFormBase(host){
   host.innerHTML = "";                         // 仅清空
@@ -8034,7 +8061,7 @@ function walletFormInputs(f){
   }
   return out;
 }
-/* ---- 钱包卡片上的内联表单(存入 / 取出 / 重命名): 只做最基本的前置校验, 规则仍是命令里那一套(同一个入口函数) ---- */
+/* ===== 钱包卡片上的内联表单(存入 / 取出 / 重命名): 只做最基本的前置校验, 规则仍是命令里那一套(同一个入口函数) ===== */
 function openWalletForm(host, w, kind){
   const f = walletFormBase(host);
   const err = walletFormErr(f);
@@ -8254,7 +8281,7 @@ function renderWalletPage(){
   }
 }
 
-/* ---- 设置页: SETTING_CARDS 是唯一清单(卡片顺序 / 标题 / 挂哪个面板 / 怎么回填 / 摘要文案) ----
+/* ===== 设置页: SETTING_CARDS 是唯一清单(卡片顺序 / 标题 / 挂哪个面板 / 怎么回填 / 摘要文案) =====
    modal+wrap: 该卡挂载的既有弹窗面板与它的遮罩层(离开设置页时搬回去);
    fill: 把表单回填成当前已保存的值(与"以浮层打开"时走同一个回填函数);
    live: 卡片标题旁的一行实时摘要; build: 卡片里面板之外的补充行(或整张小表单)。 */
