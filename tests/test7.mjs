@@ -52,8 +52,8 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
   eq("CH1.8 别名 charts 的参数补全与 chart 一致",
      S.argCandidates("charts", 1, ["charts"], ""), cands);
   eq("CH1.9 第二槽位仍给候选(顺序自由)", S.argCandidates("chart", 2, ["chart","week"], ""), cands);
-  eq("CH1.10 版本号已升到 v0.2.2", S.APP_VERSION, "v0.2.2");
-  ok("CH1.11 README 当前版本同步", /当前版本：\*\*v0\.2\.2\*\*/.test(readme), "");
+  eq("CH1.10 版本号已升到 v0.2.3", S.APP_VERSION, "v0.2.3");
+  ok("CH1.11 README 当前版本同步", /当前版本：\*\*v0\.2\.3\*\*/.test(readme), "");
   ok("CH1.12 README 命令表含 chart", /`chart \[/.test(readme), "");
   /* 工具栏(v0.0.10 同版迭代): 周期/日/周总结 + 图表总结 四个入口合成一个 */
   ok("CH1.13 旧的四个总结按钮与图表下拉已移除",
@@ -303,7 +303,7 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
   const rc = S.argCandidates("report", 1, ["report"], "");
   for(const w of ["day","week","period","month"]) ok("CH9.7 补全含 "+w, rc.includes(w), rc.join(","));
   ok("CH9.8 report 补全不含图型(固定双图)", !rc.includes("bar") && !rc.includes("pie") && !rc.includes("both"), rc.join(","));
-  eq("CH9.9 版本号升到 v0.2.2", S.APP_VERSION, "v0.2.2");
+  eq("CH9.9 版本号升到 v0.2.3", S.APP_VERSION, "v0.2.3");
 
   /* 一次输出必须同时含总结表 / 柱状图 / 饼图 / 自动分析 / 结论 */
   const txt = runChart(S, "report week");
@@ -361,7 +361,7 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
   /* 手动输日期弹窗: 同一个 #dateModal, target 决定命令名与标题 */
   S.openDateModal("report");
   eq("CH9.26 弹窗 target = report", S.dateModalTarget, "report");
-  eq("CH9.27 弹窗标题切换为总结与图表", S.__doc.getElementById("d_title").textContent, "按日期 / 月份生成总结与图表");
+  eq("CH9.27 弹窗标题切换为总结与图表", S.__doc.getElementById("d_title").textContent, "按日期 / 月份 / 周期生成总结与图表");
   S.__doc.getElementById("d_date").value = "2027-08-18";
   S.__doc.getElementById("d_month").value = "";
   S.__doc.getElementById("d_cat").value = "餐饮";
@@ -371,7 +371,7 @@ function runChart(S, cmd){ S.clearTerm(); S.runCommand(cmd); return S.lines().jo
   ok("CH9.29 提交回灌 report 命令", /report 餐饮 @2027-08-18/.test(S.lines()[0]), S.lines()[0]);
   S.openDateModal("list");
   eq("CH9.30 弹窗 target 可切回 list", S.dateModalTarget, "list");
-  eq("CH9.31 弹窗标题切回消费列表", S.__doc.getElementById("d_title").textContent, "按日期 / 月份查看消费");
+  eq("CH9.31 弹窗标题切回消费列表", S.__doc.getElementById("d_title").textContent, "按日期 / 月份 / 周期查看消费");
   S.__doc.getElementById("d_date").value = "2027-08-18";
   S.__doc.getElementById("d_month").value = "";
   S.__doc.getElementById("d_cat").value = "";

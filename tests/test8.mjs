@@ -586,8 +586,8 @@ const scriptsOf = (S)=> S.__doc.body.children.filter(c=>c.tagName==="SCRIPT");
 {
   const S = loadApp(); S.boot(); S.clearTerm();
   S.runCommand("add 50 我的自定义类别");
-  const opts = (X)=> [...X.__doc.getElementById("catlist").children].map(o=>o.value);
-  ok("P1.28 datalist 含账本里的自定义类别", opts(S).includes("我的自定义类别"));
+  const opts = (X)=>{ X.openCatPop(X.__doc.getElementById("add_cat")); return X.catPopItems.slice(); };
+  ok("P1.28 类别候选菜单含账本里的自定义类别", opts(S).includes("我的自定义类别"), opts(S).join(","));
   ok("P1.29 validateCategory 不再写全局 PREDEFINED", !S.PREDEFINED.has("我的自定义类别"));
   ok("P1.30 knownCategories 含默认与自定义",
      S.knownCategories().includes("餐饮") && S.knownCategories().includes("我的自定义类别"));
@@ -597,13 +597,13 @@ const scriptsOf = (S)=> S.__doc.body.children.filter(c=>c.tagName==="SCRIPT");
      S.argCandidates("update",3,["update","1","50",""],"").includes("我的自定义类别"));
   const text = S.serializeState();
   const S2 = loadApp(); S2.boot(); S2.restoreFromText(text);
-  ok("P1.32 导入备份后 datalist 仍含自定义类别", opts(S2).includes("我的自定义类别"));
+  ok("P1.32 导入备份后类别候选菜单仍含自定义类别", opts(S2).includes("我的自定义类别"), opts(S2).join(","));
   /* 源码契约: 类别配色只能从"默认类别 + CAT_PALETTE"这一份派生。
      v0.2.0 换主题需要重建色板, 所以 PREDEFINED.set 现在**只允许出现在 rebuildPalettes() 里**
      (同一个单一数据源, 不是第二份真相); 别处再出现即视为又抄了一份。 */
   const setCount = (html.match(/PREDEFINED\.set\(/g)||[]).length;
-  ok("P1.33 datalist/补全/配色统一到 knownCategories()(源码契约)",
-     /for\(const c of knownCategories\(\)\)/.test(html) &&
+  ok("P1.33 类别候选/补全/配色统一到 knownCategories()(源码契约)",
+     /function renderCatPop\(\)[\s\S]{0,400}knownCategories\(\)/.test(html) &&
      (html.match(/return knownCategories\(\);/g)||[]).length>=3 &&
      setCount===1 &&
      /function rebuildPalettes\(\)[\s\S]{0,600}PREDEFINED\.set\(/.test(html),

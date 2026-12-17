@@ -44,6 +44,8 @@ export function loadApp(opts = {}){
     set state(v){ state = v; },
     runCommand, dispatch, boot, loadState, save,
     periodBounds, currentPeriod, calendarMonthBounds, weekBounds, periodDayCount,
+    /* 周期编号(#N): 正算(当前第几期) + 逆算(编号 → 起止日期) + 引用/弹窗输入解析 */
+    periodIndex, periodByIndex, periodRefNo, periodRefInput, PERIOD_INDEX_MAX,
     grantedTotal, availableBalance, totalCharge, periodStartsUpTo, nextPeriodStart, ensureEpoch,
     /* v0.0.13: 预算行按窗口覆盖的记账周期合计(历史发放/结转快照) */
     grantedTotalAt, totalChargeAt, periodOfWindow, budgetPeriodsOfWindow, budgetOfWindow,
@@ -62,6 +64,12 @@ export function loadApp(opts = {}){
     sumRange, collectWindow, investTotalsOf,
     setModalTab, updateAmortHint, submitModal, submitAmort, openAdd, amortPickDate,
     openEdit, setModalTabsVisible, doInvestFull, investFullRun, doPayFull,
+    /* 类别候选菜单: 自绘浮层(替代原生 datalist) */
+    openCatPop, closeCatPop, renderCatPop, placeCatPop, moveCatPop, pickCatPop, onCatPopKey,
+    refreshCatPop, bindCatSuggest, catPopEl, CAT_INPUT_IDS,
+    get catPopInput(){ return catPopInput; },
+    get catPopItems(){ return catPopItems; },
+    get catPopIdx(){ return catPopIdx; },
     get modalTab(){ return modalTab; },
     get modalMode(){ return modalMode; },
     get modalId(){ return modalId; },

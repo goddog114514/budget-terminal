@@ -359,6 +359,25 @@
   .mbox input:focus,.mbox select:focus,.mbox textarea:focus{border-color:var(--green);}
   .mbox select{cursor:pointer;}
   .mbox .hint{color:var(--gray);font-size:12px;margin-top:10px;line-height:1.6;}
+  /* 类别候选菜单(自绘浮层, 与终端同配色): 「记一笔」三个面板与「手动输日期」弹窗的类别输入共用。
+     不用原生 datalist —— 动态重建后部分 Chromium/Edge 不再弹候选; 这里用固定定位浮层, 不受弹窗滚动容器裁剪。 */
+  .catpop{
+    position:fixed; z-index:60; display:flex; flex-direction:column; gap:2px;
+    max-height:212px; overflow:auto; overscroll-behavior:contain; padding:4px;
+    background:var(--panel-2); border:1px solid var(--green); border-radius:3px;
+    box-shadow:0 8px 20px rgba(0,0,0,.65);
+  }
+  .catpop[hidden]{display:none;}
+  .catpop .catopt{
+    display:flex; align-items:center; gap:8px; width:100%; text-align:left; flex:none;
+    border:none; border-radius:2px; padding:6px 8px; cursor:pointer;
+    background:transparent; color:var(--white); font-family:inherit; font-size:13px;
+  }
+  .catpop .catopt:hover, .catpop .catopt.on{
+    background:color-mix(in srgb, var(--green) 14%, transparent); color:var(--green);
+  }
+  .catpop .catdot{width:8px; height:8px; border-radius:50%; flex:none;}
+  .catpop .catempty{color:var(--gray); font-size:12px; padding:6px 8px;}
   /* 批量粘贴: 等宽 + 可纵向拉伸; 预览区保留换行 */
   #pasteModal{width:min(640px,94vw);}
   #pasteModal textarea{
@@ -703,7 +722,7 @@
     <div class="mpanel" id="add_panel_add">
       <label>金额 (元)</label><input id="add_amt" type="number" step="0.01" min="0.01" placeholder="如 50">
       <label>类别</label>
-      <input id="add_cat" list="catlist" placeholder="如 餐饮 / 交通 / 购物 ..."><datalist id="catlist"></datalist>
+      <input id="add_cat" autocomplete="off" spellcheck="false" placeholder="如 餐饮 / 交通 / 购物 ...">
       <label>日期</label><input id="add_date" type="date">
       <label>备注</label><input id="add_note" placeholder="可选，如 午餐">
       <label>地点 (选填) — 自动模式会填行政区名；手填可覆盖，留空则不记</label>
@@ -719,7 +738,7 @@
       <label>分摊天数 — 也可以写 12月 / 12m（按 30 天/月折算）</label>
       <input id="add_amort_days" type="text" autocomplete="off" spellcheck="false" inputmode="numeric" placeholder="如 365  或  12月">
       <label>类别</label>
-      <input id="add_amort_cat" list="catlist" placeholder="如 房租 / 会员 / 保险 ...">
+      <input id="add_amort_cat" autocomplete="off" spellcheck="false" placeholder="如 房租 / 会员 / 保险 ...">
       <label>起始日期 — 精确到日（YYYY-MM-DD，留空 = 今天）</label><input id="add_amort_date" type="date">
       <label>备注</label><input id="add_amort_note" placeholder="可选，如 年付房租">
       <label>地点 (选填) — 分摊成本不会自动定位，需要就手填</label>
@@ -734,7 +753,7 @@
       <label>每次金额 (元) — 每次扣多少，如每月房租 100</label>
       <input id="add_recur_amt" type="number" step="0.01" min="0.01" placeholder="如 100">
       <label>类别</label>
-      <input id="add_recur_cat" list="catlist" placeholder="如 房租 / 会员 / 订阅 ...">
+      <input id="add_recur_cat" autocomplete="off" spellcheck="false" placeholder="如 房租 / 会员 / 订阅 ...">
       <label>起始日期 — 第一次扣款的日期(精确到日)</label><input id="add_recur_date" type="date">
       <label>持续时间 — 这段支出持续多久</label>
       <div class="frow">
@@ -888,7 +907,11 @@
       <button type="button" class="pick" id="d_month_pick" title="用月份选择器">📅</button>
       <input id="d_month_native" class="native-pick" type="month" tabindex="-1" aria-hidden="true">
     </div>
-    <label>类别 (可选)</label><input id="d_cat" list="catlist" placeholder="留空 = 全部类别">
+    <label>或 周期编号 <span class="fmt">如 23 / #23；1 = 账本起点所在周期</span></label>
+    <div class="drow">
+      <input id="d_period" type="text" autocomplete="off" spellcheck="false" inputmode="numeric" placeholder="如 23">
+    </div>
+    <label>类别 (可选)</label><input id="d_cat" autocomplete="off" spellcheck="false" placeholder="留空 = 全部类别">
     <div class="hint" id="d_hint"></div>
     <div class="dpreview" id="d_preview"></div>
     <div class="mbtns">
@@ -928,6 +951,10 @@
   </div>
 </div>
 
+<!-- 类别候选菜单: 记一笔(单笔/分摊/经常性)与手动输日期弹窗的类别输入共用同一个浮层。
+     条目由 JS 按 knownCategories() 现算(用户类别一律 textContent), 不依赖原生 datalist。 -->
+<div id="catPop" class="catpop" role="listbox" aria-label="类别候选" hidden></div>
+
 <script>
 "use strict";
 /* ============================================================================
@@ -936,7 +963,7 @@
    ========================================================================== */
 
 const LS_KEY = "budget_term_v1";
-const APP_VERSION = "v0.2.2";          // 版本号(与 git tag 对应)
+const APP_VERSION = "v0.2.3";          // 版本号(与 git tag 对应)
 /* 备份**格式**版本 —— 与 APP_VERSION(应用版本)是两件事(M7):
      · serializeState() 写它; restoreFromText() 对"比本应用更新"的格式明确拒绝(不猜语义);
      · 旧备份(没有 version 字段)按 v1 处理, 仍然能导入。 */
@@ -1462,7 +1489,7 @@ function refreshAll(){
   syncTheme();            // 配色主题跟着 state 走(撤销/导入/改设置后自动换回去)
   refreshHeader();       // 顶栏统计 + 理财条(renderInvestBar 在 refreshHeader 末尾统一调用)
   refreshHistoryUI();    // 撤销/重做按钮可用态
-  refreshCatlist();      // 类别下拉: 单一真相来源 knownCategories()(含记录里的自定义类别)
+  refreshCatPop();       // 类别候选菜单: 单一真相来源 knownCategories()(含记录里的自定义类别)
   refreshGeoUI();        // 左上角 badge 随 geoMode / Key 状态同步(配置入口在设置页卡片)
   refreshWalletSelects();   // 「记一笔」三个面板的支付钱包下拉
   if(currentPage==="wallet") renderWalletPage();   // 钱包页的数据视图跟着提交点刷新
@@ -2052,6 +2079,62 @@ function monthPeriodBounds(dateStr){
 }
 function currentPeriod(){ return periodBounds(todayYMD()); }
 
+/* ===== 周期编号(#N) =====
+   以账本起点(settings.epoch)所在周期为 #1, 按当前周期规则逐期递增:
+     · 滚动周期: 编号 = floor((该期起点 − 账本起点) / lengthDays) + 1
+     · 按月周期: 编号 = 月份差 + 1
+   与发放链(periodStartsUpTo)同一口径(起点都必须落在周期边界上) —— 顶栏显示的 #N 就是"第几次发放"。
+   periodByIndex 是它的逆运算: 输入编号 → 对应周期的起止日期(手动输周期弹窗 / @周期#N 共用)。 */
+const PERIOD_INDEX_MAX = 5000;                 // 按编号查期的上限(与发放链 guard 同量级)
+function periodIndex(startStr){
+  ensureEpoch();
+  const e = state.settings.epoch;
+  if(state.settings.periodMode === "rolling"){
+    const L = state.settings.lengthDays || 15;
+    return Math.floor(daysBetween(e, startStr) / L) + 1;
+  }
+  const a = parseYMD(e), b = parseYMD(startStr);
+  return (b.y - a.y) * 12 + (b.m - a.m) + 1;
+}
+function periodByIndex(n){
+  n = parseIntIn(n, 1, PERIOD_INDEX_MAX);
+  if(n == null) return null;
+  ensureEpoch();
+  const e = state.settings.epoch;
+  let start;
+  if(state.settings.periodMode === "rolling"){
+    start = addDaysYMD(e, (n - 1) * (state.settings.lengthDays || 15));
+  } else {
+    const p = parseYMD(e), m = addMonths(p.y, p.m, n - 1);
+    start = mkYMD(m.y, m.m, state.settings.monthStart || 1);
+  }
+  const end = addDaysYMD(nextPeriodStart(start), -1);
+  return { n, start, end, days: daysBetween(start, end) + 1, label: start + " ~ " + end };
+}
+/* 周期引用文本(命令参数 @周期#23 / @#23 / @p23 / @第23期) → 编号; 纯数字不算(只有弹窗输入框接受裸数字)。 */
+function periodRefNo(raw){
+  const s = String(raw==null?"":raw).trim()
+    .replace(/[０-９]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+    .replace(/\s+/g, "");
+  if(!/^(?:#\d+|周期#?\d+|第\d+期|p\d+)$/i.test(s)) return null;
+  const m = /(\d+)/.exec(s);
+  return m ? parseIntIn(m[1], 1, PERIOD_INDEX_MAX) : null;
+}
+/* 「手动输日期」弹窗的周期输入框: 留空 / 合法(带对应起止) / 非法(带原因) 的唯一解析入口。 */
+const PERIOD_INPUT_RE = /^(?:周期#?|第|#|p)?(\d+)(?:期)?$/i;
+function periodRefInput(raw){
+  const s = String(raw==null?"":raw).trim();
+  if(!s) return { empty:true, ok:false, n:null, period:null, error:"" };
+  const clean = s.replace(/[０-９]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/\s+/g, "");
+  const m = PERIOD_INPUT_RE.exec(clean);
+  if(!m) return { empty:false, ok:false, n:null, period:null, error:"周期编号格式: 请输入正整数，如 23 或 周期#23。" };
+  const n = parseInt(m[1], 10);
+  if(!(n >= 1 && n <= PERIOD_INDEX_MAX)) return { empty:false, ok:false, n, period:null, error:"周期编号需在 1~"+PERIOD_INDEX_MAX+" 之间。" };
+  const period = periodByIndex(n);
+  if(!period) return { empty:false, ok:false, n, period:null, error:"无法计算该周期的日期，请检查周期设置。" };
+  return { empty:false, ok:true, n, period, error:"" };
+}
+
 /* 自然月边界：始终从当月 1 日到当月最后一天(与记账周期无关) */
 function calendarMonthBounds(dateStr){
   const P = parseYMD(dateStr) || parseYMD(todayYMD());
@@ -2458,7 +2541,6 @@ function catDotLine(a){
 
 /* ===== rendering helpers ===== */
 const term = document.getElementById("term");
-const catlistEl = document.getElementById("catlist");
 
 function line(segs){ // segs: string | [{t,c,cls,node}]
   const el = document.createElement("div");
@@ -2883,7 +2965,7 @@ const COMMANDS = [
   { n:["wallet"], sub:true,                        u:"wallet name <钱包> <新名称>",     d:"重命名(已有记录自动跟着改, 因为记录存的是钱包 id)" },
   { n:["wallet"], sub:true,                        u:"wallet del <钱包>",              d:"删除钱包: 它的流水一并删除, 由它支付的支出改记到默认钱包; 最后一个钱包不能删" },
   { n:["wallet"], sub:true,                        u:"wallet log [钱包] [N]",          d:"钱包流水(存入/取出 + 支出扣款, 按日期倒序), 默认最近 20 条" },
-  { n:["list","ls"],                               u:"list [类别X] [@日期/月份]",         d:"消费列表: list 餐饮 / list @2027-08-18 / list @2027-08 / list @today|@period|@month" },
+  { n:["list","ls"],                               u:"list [类别X] [@日期/月份/周期#N]",         d:"消费列表: list 餐饮 / list @2027-08-18 / list @2027-08 / list @today|@period|@month / list @周期#23" },
   { n:["search","find"],                           u:"search <关键词|#编号|金额|@日期>",  d:"查找记录: 类别/备注/地点关键词、#编号、金额(=50 / >100 / 100-200)、@日期或月份; 多个条件同时满足" },
   { n:["del","rm","delete"],                       u:"del <id|#id|a-b|1,2,3>",           d:"删除记录(支持多个/区间, 如 del 3 5-8; 一步撤销)" },
   { n:["update","edit"],                           u:"update <id> <金额> <类别> [备注..] [@日期] [#地点] [$钱包]", d:"修改某条记录并自动重算投资额; #- 可清除地点; $钱包 可改付款钱包" },
@@ -2900,7 +2982,7 @@ const COMMANDS = [
   { n:["chart"], sub:true,                         u:"chart month @YYYY-MM [类别]",      d:"指定自然月的图表总结, 例 chart month 2027-07 餐饮; 末尾可加类别筛选" },
   { n:["chart"], sub:true,                         u:"chart [窗口] trend [类别]",         d:"单独出趋势图(折线): 按时间段 = 累计消费 vs 累计参考额度; 单日窗口 = 累计占比; 至少需要 2 个时段" },
   { n:["chart"], sub:true,                         u:"chart [窗口] [bar|both] +trend",    d:"在柱状图上叠加累计趋势线(纵轴独立, 图上注明); 也可写「叠加」" },
-  { n:["report"], sub:true,                        u:"report @YYYY-MM-DD|@YYYY-MM",       d:"手动输日期/月份后生成该窗口的总结与图表, 例 report 2027-08-18 餐饮" },
+  { n:["report"], sub:true,                        u:"report @YYYY-MM-DD|@YYYY-MM|@周期#N", d:"手动输日期/月份/周期后生成该窗口的总结与图表, 例 report 2027-08-18 餐饮 / report @周期#23" },
   { n:["export"],                                  u:"export [md|txt|csv]",             d:"导出文件: md/txt = 总结报告; csv = 全部明细(Excel 对账用)" },
   { n:["assets","asset","networth"],               u:"assets [N年]",                     d:"资产看板: 现金+基金本金+复利预估(默认10年)与增长曲线" },
   { n:["undo","u"],                                u:"undo",                            d:"撤销上一次数据改动 (Ctrl+Z)" },
@@ -5190,6 +5272,12 @@ function dateCondOf(raw){
   if(!s) return null;
   const kw = dateKeywordCond(s);
   if(kw) return kw;
+  /* @周期#23 / @#23 / @p23 / @第23期 → 该周期整段区间(与顶栏「周期#N」同一编号口径) */
+  const pn = periodRefNo(s);
+  if(pn != null){
+    const pi = periodByIndex(pn);
+    if(pi) return { kind:"range", range:{ start:pi.start, end:pi.end, label:"周期#"+pi.n+" "+pi.label } };
+  }
   if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)){
     const p = parseYMD(s);
     if(!p || !(p.m>=1 && p.m<=12) || !(p.d>=1 && p.d<=lastDay(p.y,p.m))) return null;   // 2027-13-40 不算日期
@@ -5251,7 +5339,7 @@ function doList(tokens){
   else if(f.month) desc.push("月份="+f.month);
   if(f.limit) desc.push("最近 "+f.limit+" 条");
   const descTxt = desc.length ? ("  [筛选: "+desc.join("  ")+"]") : "";
-  if(f.bad.length) line([{t:"⚠ 无法识别的日期条件: "+f.bad.join(" ")+"  可用 @YYYY-MM-DD / @YYYY-MM / @today / @period / @month",
+  if(f.bad.length) line([{t:"⚠ 无法识别的日期条件: "+f.bad.join(" ")+"  可用 @YYYY-MM-DD / @YYYY-MM / @today / @period / @month / @周期#N",
                           c:COLOR.yellow}]);
   if(!rows.length){
     line([{t:"(暂无匹配记录)"+descTxt+"   add 一笔试试吧",c:COLOR.gray}]);
@@ -5382,7 +5470,7 @@ function searchUsage(){
 function doSearch(tokens){
   const q = parseSearchQuery(tokens);
   if(q.bad.length){
-    line([{t:"⚠ 无法识别的查找条件: "+q.bad.join(" ")+"   可用 #编号 / 金额(>100、100-200) / @YYYY-MM-DD / @YYYY-MM / @today|@period|@month",
+    line([{t:"⚠ 无法识别的查找条件: "+q.bad.join(" ")+"   可用 #编号 / 金额(>100、100-200) / @YYYY-MM-DD / @YYYY-MM / @today|@period|@month / @周期#N",
           c:COLOR.yellow}]);
   }
   if(q.notes.length) line([{t:"⚠ "+[...new Set(q.notes)].join("; "), c:COLOR.yellow}]);
@@ -5754,7 +5842,12 @@ function parseSummaryArgs(tokens){
 function resolveWindow(kind, ref, cat){
   let isDay = (kind==="day"||kind==="日"||kind==="today");
   let win, name;
-  if(kind==="date"){
+  /* 周期编号引用(@周期#23): 整段周期区间, 与 list / 搜索的 @周期#N 同一编号口径 */
+  if(kind==="periodref" || (!kind && periodRefNo(ref)!=null)){
+    const pi = periodByIndex(periodRefNo(ref));
+    win = collectWindow(pi.start, pi.end, cat);
+    name = "周期#"+pi.n+" "+pi.label;
+  } else if(kind==="date"){
     const p = parseYMD(ref) || parseYMD(todayYMD());
     const t = mkYMD(p.y,p.m,p.d);
     win=collectWindow(t,t,cat); name="指定日期 "+t; isDay=true;
@@ -5811,7 +5904,8 @@ function parseChartArgs(tokens){
     const low = String(tk).toLowerCase();
     if(low[0]==="@" || /^\d{4}-\d{1,2}(-\d{1,2})?$/.test(low)){
       const v = low[0]==="@" ? low.slice(1) : low;
-      if(!/^\d{4}-\d{1,2}(-\d{1,2})?$/.test(v)){ out.bad = "日期参数需为 @YYYY-MM 或 @YYYY-MM-DD"; continue; }
+      if(periodRefNo(v) != null){ out.ref = v; continue; }
+      if(!/^\d{4}-\d{1,2}(-\d{1,2})?$/.test(v)){ out.bad = "日期参数需为 @YYYY-MM / @YYYY-MM-DD / @周期#N"; continue; }
       out.ref = v; continue;
     }
     if(CHART_OVERLAY.has(low)){ out.overlay = true; continue; }
@@ -5831,7 +5925,11 @@ function parseChartArgs(tokens){
     if(out.cat){ out.bad = "只能指定一个类别"; continue; }
     out.cat = tk;
   }
-  if(out.ref && out.kind && !/^(month|月|natural)$/.test(out.kind)){
+  /* 周期编号本身就是完整窗口: 不能再搭配 day/week/month 关键字 */
+  if(out.ref && periodRefNo(out.ref)!=null){
+    if(out.kind) out.bad = "周期参数(@周期#N)本身就是完整窗口, 不能再搭配 day / week / month";
+    else out.kind = "periodref";
+  } else if(out.ref && out.kind && !/^(month|月|natural)$/.test(out.kind)){
     out.bad = "指定月份时窗口只能用 month / period";
   }
   /* 手动输日期弹窗会给完整日期或只给月份: 前者要按**那一天**统计(不是整月), 后者按自然月。
@@ -6251,7 +6349,7 @@ function doChart(tokens){
 function doReport(tokens){
   const p = parseChartArgs(tokens);
   if(p.bad){
-    line([{t:"用法: report [day|week|period|month] [类别] [+trend|叠加] [@YYYY-MM-DD|@YYYY-MM]", c:COLOR.yellow}]);
+    line([{t:"用法: report [day|week|period|month] [类别] [+trend|叠加] [@YYYY-MM-DD|@YYYY-MM|@周期#N]", c:COLOR.yellow}]);
     line([{t:"  ⚠ "+p.bad, c:COLOR.yellow}]);
     return;
   }
@@ -6620,9 +6718,10 @@ function refreshHeader(){
   bar.innerHTML="";
   renderGeoBadge(bar);       // 左上角定位状态: 清空后第一个 append, 不占 .stat 索引
   const modeLabel = p.mode==="rolling" ? ("每"+state.settings.lengthDays+"天周期") : (state.settings.monthStart===1?"自然月":("月"+state.settings.monthStart+"日起"));
+  const pIdx = periodIndex(p.start);
   const cells=[
     ["周期模式", modeLabel],
-    ["周期", p.label],
+    [pIdx>=1 ? ("周期#"+pIdx) : "周期", p.label],
     ["本期消费", "¥"+money(st.consumption)],
   ];
   if(budgetOn()){
@@ -6884,22 +6983,186 @@ function openEdit(r){
   openOverlay("addWrap");
   document.getElementById("add_amt").focus();
 }
-/* 类别候选的可靠重建:
-   现象——datalist 被清空重建后, 已聚焦的输入框可能仍拿着旧候选缓存, 下拉候选不再弹出;
-   原因——只写 value 的 option 在部分内核里不会进入候选, 而 list 属性不会随 options 变化自动重收;
-   修复——每个 option 同时写 value / label / textContent, 重建后把引用 catlist 的输入框逐个重新绑定 list,
-   强制浏览器重收候选。三个面板与设置页筛选框共用一份 datalist, 所以一并重绑。 */
-function refreshCatlist(){
-  const d=document.getElementById("catlist"); d.innerHTML="";
-  for(const c of knownCategories()){       // P1 B-13: 记录里的自定义类别也进下拉(导入备份不再丢)
-    const o=document.createElement("option"); o.value=c; o.label=c; o.textContent=c; d.appendChild(o);
+/* 类别候选菜单(自绘浮层): 「记一笔」三个面板 + 「手动输日期」弹窗的类别输入共用一份。
+   原因: 原生 datalist 的内容是动态重建的(自定义类别/换数据都会变), 部分 Chromium/Edge 重建后
+         不再弹出候选(选项明明在 DOM 里, 但候选缓存不刷新); 换写法/重绑 list 属性都不可靠。
+   做法: 不用原生 datalist —— 固定定位的 #catPop 浮层自己渲染候选, 数据仍来自 knownCategories() 单一真相来源,
+         条目文字一律 textContent, 颜色走 catColor() 令牌; 不受弹窗滚动容器裁剪。
+   交互: 聚焦 / 点击 / 输入即展开并实时筛选; ↑↓ 高亮、Enter 选中、Esc/Tab 收起; 点候选回填并触发 input。 */
+const CAT_INPUT_IDS = ["add_cat","add_amort_cat","add_recur_cat","d_cat"];
+let catPopInput = null;      // 当前展开所依附的输入框
+let catPopItems = [];        // 当前筛选出的候选(与浮层里的选项顺序一致)
+let catPopIdx = -1;          // 键盘高亮下标(-1 = 无高亮)
+function catPopEl(){
+  let el = document.getElementById("catPop");
+  if(!el){
+    el = document.createElement("div");
+    el.id = "catPop"; el.className = "catpop"; el.hidden = true;
+    el.setAttribute("role", "listbox"); el.setAttribute("aria-label", "类别候选");
+    document.body.appendChild(el);
   }
-  /* 重新绑定: 重建 options 后浏览器不会自动重收已聚焦输入框的候选, 必须先解绑再绑回去 */
-  for(const el of document.querySelectorAll('input[list="catlist"]')){
-    el.removeAttribute("list");
-    void el.offsetWidth;                   // 强制重排, 让浏览器丢弃上一批候选缓存
-    el.setAttribute("list", "catlist");
+  return el;
+}
+function catPopOpenState(){
+  const el = document.getElementById("catPop");
+  return !!(el && el.hidden === false);
+}
+function closeCatPop(){
+  const el = document.getElementById("catPop");
+  if(el){ el.hidden = true; el.innerHTML = ""; }
+  catPopInput = null; catPopItems = []; catPopIdx = -1;
+}
+function renderCatPop(){
+  const el = catPopEl();
+  const q = String((catPopInput && catPopInput.value) || "").trim().toLowerCase();
+  const all = knownCategories();
+  const list = q ? all.filter(c => String(c).toLowerCase().indexOf(q) >= 0) : all;
+  catPopItems = list; catPopIdx = -1;
+  el.innerHTML = "";
+  if(!list.length){
+    const emp = document.createElement("div"); emp.className = "catempty";
+    emp.textContent = "没有匹配的类别（直接回车使用输入值）";
+    el.appendChild(emp);
+    return;
   }
+  for(const c of list){
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "catopt"; b.setAttribute("role", "option");
+    b.dataset.cat = c;
+    const dot = document.createElement("span"); dot.className = "catdot";
+    dot.style.background = catColor(c);
+    const t = document.createElement("span"); t.textContent = c;
+    b.appendChild(dot); b.appendChild(t);
+    /* 只有候选条目压下鼠标时不抢输入框焦点; 浮层容器/滚动条不 preventDefault, 否则滚轮和滚动条拖动都失效 */
+    b.addEventListener("mousedown", (ev)=>{ if(ev && ev.preventDefault) ev.preventDefault(); });
+    b.addEventListener("click", ()=> pickCatPop(c));
+    el.appendChild(b);
+  }
+}
+function placeCatPop(){
+  const el = document.getElementById("catPop"), inp = catPopInput;
+  if(!el || el.hidden || !inp) return;
+  const r = inp.getBoundingClientRect();
+  const top = r.top || 0;
+  const bottom = (typeof r.bottom === "number") ? r.bottom : (top + (r.height || 0));
+  const vw = (typeof window !== "undefined" && window.innerWidth) || 0;
+  const vh = (typeof window !== "undefined" && window.innerHeight) || 0;
+  let left = r.left || 0;
+  const width = Math.max(r.width || 0, 200);
+  if(vh && left + width > vw - 8) left = Math.max(8, vw - width - 8);
+  el.style.left = left + "px";
+  el.style.width = width + "px";
+  const need = Math.min(((el.children && el.children.length) || 1) * 34 + 12, 220);
+  if(vh){
+    const below = vh - bottom - 8;
+    const above = top - 8;
+    if(below >= need || below >= above){
+      el.style.top = (bottom + 4) + "px";
+      el.style.bottom = "auto";
+      el.style.maxHeight = Math.max(96, Math.min(212, below)) + "px";
+    }else{
+      el.style.top = "auto";
+      el.style.bottom = (vh - top + 4) + "px";
+      el.style.maxHeight = Math.max(96, Math.min(212, above)) + "px";
+    }
+  }else{
+    el.style.bottom = "auto";
+    el.style.top = (bottom + 4) + "px";
+  }
+}
+function openCatPop(inp){
+  if(!inp) return;
+  catPopInput = inp;
+  renderCatPop();
+  const el = catPopEl();
+  el.hidden = false;
+  placeCatPop();
+}
+function moveCatPop(delta){
+  if(!catPopItems.length) return;
+  if(catPopIdx < 0) catPopIdx = (delta > 0) ? 0 : catPopItems.length - 1;
+  else catPopIdx = (catPopIdx + delta + catPopItems.length) % catPopItems.length;
+  const el = document.getElementById("catPop");
+  if(!el) return;
+  for(let i=0;i<el.children.length;i++){
+    const c = el.children[i];
+    if(c && c.classList) c.classList.toggle("on", i === catPopIdx);
+  }
+  const cur = el.children[catPopIdx];
+  if(cur && typeof cur.scrollIntoView === "function") cur.scrollIntoView({block:"nearest"});
+}
+function pickCatPop(cat){
+  const inp = catPopInput;
+  if(inp){
+    inp.value = cat;
+    if(typeof inp.dispatchEvent === "function"){
+      inp.dispatchEvent(new Event("input", {bubbles:true}));   // 让弹窗内的实时预览跟着更新
+    }
+  }
+  closeCatPop();
+}
+function onCatPopKey(e, inp){
+  if(!e) return;
+  if(e.isComposing || e.keyCode === 229) return;      // 中文输入法合成期间不抢键
+  if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+    if(!catPopOpenState()) openCatPop(inp);
+    if(e.preventDefault) e.preventDefault();
+    moveCatPop(e.key === "ArrowDown" ? 1 : -1);
+    return;
+  }
+  if(!catPopOpenState()) return;
+  if(e.key === "Enter"){
+    if(catPopIdx >= 0 && catPopItems[catPopIdx] != null){
+      if(e.preventDefault) e.preventDefault();
+      if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+      else if(e.stopPropagation) e.stopPropagation();
+      pickCatPop(catPopItems[catPopIdx]);
+    }else{
+      closeCatPop();                                  // 没有高亮候选: 收起浮层, 回车继续走原有提交
+    }
+    return;
+  }
+  if(e.key === "Escape"){
+    if(e.preventDefault) e.preventDefault();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    else if(e.stopPropagation) e.stopPropagation();
+    closeCatPop();
+    return;
+  }
+  if(e.key === "Tab") closeCatPop();
+}
+/* refreshAll 的统一刷新点: 有展开的类别浮层就按最新 knownCategories() 重画并重新定位 */
+function refreshCatPop(){
+  if(!catPopInput || !catPopOpenState()) return;
+  renderCatPop();
+  placeCatPop();
+}
+function bindCatSuggest(){
+  const pop = catPopEl();
+  /* 浮层容器不拦 mousedown —— 滚动条拖动与滚轮滚动都要保持可用(拦截只挂在 .catopt 条目上) */
+  for(const id of CAT_INPUT_IDS){
+    const inp = document.getElementById(id);
+    if(!inp) continue;
+    inp.addEventListener("focus", ()=> openCatPop(inp));
+    inp.addEventListener("click", ()=> { if(!catPopOpenState() || catPopInput !== inp) openCatPop(inp); });
+    inp.addEventListener("input", ()=> openCatPop(inp));
+    inp.addEventListener("keydown", (e)=> onCatPopKey(e, inp), true);   // 捕获阶段: 先于回车提交
+  }
+  /* 点浮层与当前输入框之外任何地方 → 收起 */
+  document.addEventListener("click", (ev)=>{
+    if(!catPopInput || !ev || !ev.target) return;
+    if(ev.target === catPopInput) return;
+    const el = document.getElementById("catPop");
+    if(el && el.contains(ev.target)) return;
+    closeCatPop();
+  }, true);
+  window.addEventListener("resize", closeCatPop);
+  /* 弹窗/页面滚动会让浮层位置飘 → 收起; 但浮层**自身滚动**(滚轮/滚动条)不能把自己关掉 */
+  window.addEventListener("scroll", (ev)=>{
+    const el = document.getElementById("catPop");
+    if(el && ev && ev.target && el.contains(ev.target)) return;
+    closeCatPop();
+  }, true);
 }
 /* ===== 配置预算面板 =====
    拆成 fillBudgetModal()(按当前 state 回填表单) + openOverlay()。
@@ -7199,7 +7462,7 @@ function applyBudget(kind){
   /* 统一走 config 设置通道: now = 只改当期; 不带 now = 改默认(各期) */
   runCommand(kind==="default" ? ("config set budget "+v) : ("config set budget "+v+" now"));
 }
-function closeModal(){ document.getElementById("addWrap").classList.remove("open"); }
+function closeModal(){ closeCatPop(); document.getElementById("addWrap").classList.remove("open"); }
 function submitModal(){
   if(modalTab==="amort"){ submitAmort(); return; }
   if(modalTab==="recur"){ submitRecur(); return; }
@@ -7278,6 +7541,7 @@ function alertModal(msg){ const old=document.getElementById("add_ok").textConten
 const DD_IDS = ["listDd","reportDd","exportDd","importDd"];   // configDd/geoDd 分别随「配置 ▾」「地点 ▾」一起移除(配置在设置页)
 const MODAL_IDS = ["addWrap","budgetWrap","investWrap","dateWrap","geoWrap","catWrap","periodWrap","pasteWrap","confirmWrap"];
 function closeAllOverlays(except){
+  closeCatPop();
   for(const id of DD_IDS.concat(MODAL_IDS)){
     if(id===except) continue;
     const el=document.getElementById(id);
@@ -7372,10 +7636,11 @@ function onRangeMenuItem(kind, target){
   runCommand(cmd);
   scrollBottom();
 }
-/* ===== 手动输入日期/月份查看 =====
-   两个输入框统一为 ISO 文本: 日期 YYYY-MM-DD、月份 YYYY-MM(与命令 @日期 一致),
-   旁边 📅 仍可调原生日历/月份选择器, 选完同样回填成统一格式。 */
-const DATE_HINT = "格式统一: 日期 YYYY-MM-DD、月份 YYYY-MM（等同命令 @2027-08-18 / @2027-08）；填日期 → 只看当天/只出当天总结，只填月份 → 看整月/整月总结，两个都填则优先日期。";
+/* ===== 手动输入日期/月份/周期查看 =====
+   三个输入框: 日期 YYYY-MM-DD、月份 YYYY-MM(与命令 @日期 一致)、周期编号(如 23 或 #23);
+   日期/月份旁边 📅 仍可调原生日历/月份选择器, 选完同样回填成统一格式;
+   周期编号提交时归一成 @周期#N, 与命令行 `list @周期#23` / `report @周期#23` 走同一条解析通道。 */
+const DATE_HINT = "格式统一: 日期 YYYY-MM-DD、月份 YYYY-MM、周期 #编号（等同命令 @2027-08-18 / @2027-08 / @周期#23）；填日期 → 只看当天/只出当天总结，只填月份 → 看整月/整月总结，填周期 → 看该记账周期，多个都填则按 日期 → 月份 → 周期 优先。";
 /* 同一个弹窗服务两个入口: "list" = 消费列表, "report" = 合并后的总结与图表。
    只改命令名与标题, 日期归一化/校验/预览全部共用(B6/B7 的修复不重复实现)。 */
 let dateModalTarget = "list";
@@ -7397,42 +7662,61 @@ function setDateHint(text, bad){
 function updateDatePreview(){
   const d  = normDateField("d_date","date");
   const m  = normDateField("d_month","month");
+  const pr = periodRefInput(dateModalEl("d_period").value);
   const cat = dateModalEl("d_cat").value.trim();
   if(d.raw && !d.ok)      setDateHint("日期格式: "+d.error, true);
   else if(m.raw && !m.ok) setDateHint("月份格式: "+m.error, true);
+  else if(pr.error)       setDateHint(pr.error, true);
+  else if(pr.ok){
+    const pi = pr.period, t = todayYMD();
+    const tag = (t < pi.start) ? "尚未开始" : (t > pi.end ? "已结束" : "当前周期");
+    const extra = (d.value || m.value) ? "；同时填了日期/月份，按优先级仍先用它们" : "";
+    setDateHint("周期#"+pi.n+" 对应日期: "+pi.start+" ~ "+pi.end+"（共 "+pi.days+" 天 · "+tag+"）"+extra, false);
+  }
   else                    setDateHint(DATE_HINT, false);
-  const when = d.value ? ("@"+d.value) : (m.value ? ("@"+m.value) : "");
+  const when = d.value ? ("@"+d.value) : (m.value ? ("@"+m.value) : (pr.ok ? ("@周期#"+pr.n) : ""));
   const pv = dateModalEl("d_preview");
   pv.textContent = when ? ("将执行:  "+dateModalCmd(dateModalTarget, cat, when))
-                        : "将执行:  (请先填写「日期」或「月份」)";
-  pv.style.color = d.value ? COLOR.green : (m.value ? COLOR.cyan : COLOR.faint);
-  return { d, m, cat, when };
+                        : "将执行:  (请先填写「日期」「月份」或「周期」)";
+  pv.style.color = d.value ? COLOR.green : (m.value ? COLOR.cyan : (pr.ok ? COLOR.green : COLOR.faint));
+  return { d, m, pr, cat, when };
 }
-/* 失焦即把写法归一化: 2027/8/5 → 2027-08-05 */
+/* 失焦即把写法归一化: 2027/8/5 → 2027-08-05; 周期输入 23 / 周期23 → #23 */
 function normalizeDateField(id, kind){
   const f = normDateField(id, kind);
   if(f.ok && f.raw) f.el.value = f.value;
   updateDatePreview();
 }
+function normalizePeriodField(){
+  const el = dateModalEl("d_period");
+  const pr = periodRefInput(el.value);
+  if(pr.ok) el.value = "#"+pr.n;
+  updateDatePreview();
+}
 function openDateModal(target){
   dateModalTarget = (target==="report") ? "report" : "list";
   const title = dateModalEl("d_title");
-  if(title) title.textContent = dateModalTarget==="report" ? "按日期 / 月份生成总结与图表" : "按日期 / 月份查看消费";
-  ["d_date","d_month","d_cat"].forEach(id=>{ dateModalEl(id).value=""; });
+  if(title) title.textContent = dateModalTarget==="report" ? "按日期 / 月份 / 周期生成总结与图表" : "按日期 / 月份 / 周期查看消费";
+  ["d_date","d_month","d_period","d_cat"].forEach(id=>{ dateModalEl(id).value=""; });
   ["d_date_native","d_month_native"].forEach(id=>{ dateModalEl(id).value=""; });
+  /* 周期输入框的占位提示带出当前期号, 用户不用先查自己现在是第几期 */
+  const perInp = dateModalEl("d_period");
+  if(perInp) perInp.placeholder = "如 "+periodIndex(currentPeriod().start)+"（当前周期）";
   setDateHint(DATE_HINT,false);
   updateDatePreview();
   openOverlay("dateWrap");
   dateModalEl("d_date").focus();
 }
-function closeDateModal(){ dateModalEl("dateWrap").classList.remove("open"); }
+function closeDateModal(){ closeCatPop(); dateModalEl("dateWrap").classList.remove("open"); }
 function applyDateModal(){
   const st = updateDatePreview();
   if(st.d.raw && !st.d.ok){ dateModalEl("d_date").focus(); return; }
   if(st.m.raw && !st.m.ok){ dateModalEl("d_month").focus(); return; }
-  if(!st.when){ setDateHint("请至少填写「日期」或「月份」。", true); dateModalEl("d_date").focus(); return; }
+  if(st.pr.error){ setDateHint(st.pr.error, true); dateModalEl("d_period").focus(); return; }
+  if(!st.when){ setDateHint("请至少填写「日期」「月份」或「周期」。", true); dateModalEl("d_date").focus(); return; }
   dateModalEl("d_date").value  = st.d.value;   // 回填统一格式, 下次打开看到的就是规范写法
   dateModalEl("d_month").value = st.m.value;
+  dateModalEl("d_period").value = st.pr.ok ? ("#"+st.pr.n) : "";
   closeDateModal();
   runCommand(dateModalCmd(dateModalTarget, st.cat, st.when));
   scrollBottom();
@@ -7548,6 +7832,10 @@ function bindModal(){
     el.addEventListener("blur",()=>normalizeDateField(id,kind));
     el.addEventListener("keydown",(e)=>{ if(e.key==="Enter") applyDateModal(); });
   });
+  /* 周期编号: 输入即校验并在提示区显示该编号对应的起止日期; 失焦归一成 #N */
+  document.getElementById("d_period").addEventListener("input",updateDatePreview);
+  document.getElementById("d_period").addEventListener("blur",normalizePeriodField);
+  document.getElementById("d_period").addEventListener("keydown",(e)=>{ if(e.key==="Enter") applyDateModal(); });
   document.getElementById("d_cat").addEventListener("input",updateDatePreview);
   document.getElementById("d_cat").addEventListener("keydown",(e)=>{ if(e.key==="Enter") applyDateModal(); });
   // 地点设置弹窗: 所有动作都回灌命令, 不直接改 state
@@ -7571,8 +7859,8 @@ function bindModal(){
 const CMD_WORDS = [...new Set([...COMMAND_NAMES, ...Object.keys(CMD_ALIAS)])];
 function recordIds(){ return state.records.map(r=>String(r.id)); }
 /* P1 B-13: 类别的「单一真相来源」= 默认类别 + 账本里出现过的类别(含导入备份的自定义类别)。
-   datalist / Tab 补全 / list·summary·chart 提示 / 自定义类别配色全部走这里, 不再三套口径;
-   H3 复发点: 以前 refreshCatlist() 只遍历 PREDEFINED.keys(), 导入后自定义类别不进下拉。 */
+   类别候选菜单(renderCatPop) / Tab 补全 / list·summary·chart 提示 / 自定义类别配色全部走这里, 不再多套口径;
+   复发风险: 候选若只遍历 PREDEFINED.keys(), 导入或新记的自定义类别就不会进菜单。 */
 function knownCategories(){
   const recCats = (state && Array.isArray(state.records)) ? state.records.map(r=>r.category) : [];
   return [...new Set([...PREDEFINED.keys(), ...recCats])].filter(Boolean);
@@ -8503,7 +8791,7 @@ function boot(){
   setGeoStatus(cached ? "cached" : "idle",
                cached ? (geoCache.district || districtOf(geoCache.place)) : "定位中…");
   refreshAll();               // 顶栏统计/理财条/类别下拉/左上角定位/撤销按钮 一次刷新(H4 的同一入口)
-  bindToolbar(); bindModal(); bindInput(); bindSearch(); bindPages();
+  bindToolbar(); bindModal(); bindCatSuggest(); bindInput(); bindSearch(); bindPages();
   armAutoReconnect();
   if(dropped.dropped) line([{t:"⚠ 本地数据里有 "+dropped.dropped+" 条记录金额/日期损坏, 已跳过(其余记录照常加载)。", c:COLOR.yellow}]);
   if(dropped.walletsDropped) line([{t:"⚠ 本地数据里有 "+dropped.walletsDropped+" 条钱包 / 流水数据无效(名称重复、金额为 0 等), 已跳过。", c:COLOR.yellow}]);

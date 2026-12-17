@@ -188,8 +188,8 @@ const MUTANTS = [
    ['    tmapTimer = setTimeout(()=>finish(false), GEO_SDK_TIMEOUT_MS);', '    tmapTimer = null;']],
   ["m_p1_geo_diag", "test8.mjs", "定位失败又静默吞掉(用户无法区分权限/Key/网络)",
    ['      const reason = geoWarnOnce(err);', '      const reason = "定位失败";']],
-  ["m_p1_cat_source", "test8.mjs", "datalist 又只看 PREDEFINED(自定义类别/导入备份丢失)",
-   ['  for(const c of knownCategories()){', '  for(const c of PREDEFINED.keys()){']],
+  ["m_p1_cat_source", "test8.mjs", "类别候选又只看 PREDEFINED(自定义类别/导入备份丢失)",
+   ['  const all = knownCategories();', '  const all = [...PREDEFINED.keys()];']],
   ["m_p1_cat_side_effect", "test8.mjs", "validateCategory 又往全局 PREDEFINED 写颜色(命令失败留副作用)",
    ['  return c;\n}\nfunction doAdd(tokens){',
     '  if(!PREDEFINED.has(c)) PREDEFINED.set(c, COLOR.catFallback);\n  return c;\n}\nfunction doAdd(tokens){']],
@@ -459,12 +459,21 @@ const MUTANTS = [
   ["m_m8_swallow", "test16.mjs", "mutate 回滚后把异常吞掉(失败变成静默成功)",
    ['    throw e;                         // 交给调用方播报(回滚不等于把错误吞掉)', '    return;']],
 
-  /* v0.2.2 · 换主题后类别下拉候选丢失 —— 护栏必须能抓住重建时丢 label/text 或漏重建 */
-  ["m_catlist_label", "test17.mjs", "类别 option 只写 value(换主题重建后部分内核不弹候选)",
-   ['    const o=document.createElement("option"); o.value=c; o.label=c; o.textContent=c; d.appendChild(o);',
-    '    const o=document.createElement("option"); o.value=c; d.appendChild(o);']],
-  ["m_catlist_rebuild", "test17.mjs", "换主题不再重建 datalist(沿用旧候选缓存)",
-   ['  refreshCatlist();      // 类别下拉: 单一真相来源 knownCategories()(含记录里的自定义类别)\n', '']],
+  /* v0.2.3 · 类别候选菜单(自绘浮层, 替代不弹候选的原生 datalist) —— 护栏要抓住丢文字/丢 truthsource/一滚就关/滚动条失效 */
+  ["m_catpop_text", "test17.mjs", "候选条目只写 data-cat 不写可见文字(用户看不到类别名)",
+   ['    const t = document.createElement("span"); t.textContent = c;',
+    '    const t = document.createElement("span"); t.textContent = "";']],
+  ["m_catpop_source", "test17.mjs", "候选只列预定义类别(账本里的自定义类别不进菜单, H3 复发)",
+   ['  const all = knownCategories();\n  const list = q ? all.filter(c => String(c).toLowerCase().indexOf(q) >= 0) : all;',
+    '  const all = [...PREDEFINED.keys()];\n  const list = q ? all.filter(c => String(c).toLowerCase().indexOf(q) >= 0) : all;']],
+  ["m_catpop_scroll", "test17.mjs", "浮层自身滚动也关闭菜单(一滚轮/一拖滚动条菜单就消失)",
+   ['    if(el && ev && ev.target && el.contains(ev.target)) return;\n    closeCatPop();',
+    '    closeCatPop();']],
+  ["m_catpop_scrollbar", "test17.mjs", "mousedown 拦截挂回浮层容器(滚动条拖不动, 无法滑到下面的类别)",
+   ['  const pop = catPopEl();\n  /* 浮层容器不拦 mousedown',
+    '  const pop = catPopEl();\n  pop.addEventListener("mousedown", (ev)=>{ if(ev && ev.preventDefault) ev.preventDefault(); });\n  /* 浮层容器不拦 mousedown']],
+  ["m_catpop_mousedown", "test17.mjs", "候选条目不再拦 mousedown(点击候选时输入框先失焦, 选中易落空)",
+   ['    b.addEventListener("mousedown", (ev)=>{ if(ev && ev.preventDefault) ev.preventDefault(); });\n', '']],
 
   /* v0.2.2 · 遗留项收口(金额边界 / created 读取点 / id 分配器 / 注释分区规范) —— 改回旧缺陷必须变红 */
   ["m_add_zero_cent", "test16.mjs", "add 退回 numeric+<=0(0.001 又落成 ¥0.00 空记录, 千分位被拒)",
@@ -481,6 +490,28 @@ const MUTANTS = [
     '  const id = (state.seq += 1);\n  const days = (isFinite(amortDays) && amortDays>1) ? Math.round(amortDays) : 1;']],
   ["m_comment_style", "test16.mjs", "分区注释退回旧的宽装饰写法(===== / ---- / ------ 又混用)",
    ['/* ===== 可调投资比例: 运行时读取的消费/投资比率 ===== */', '/* ---------- 可调投资比例: 运行时读取的消费/投资比率 ---------- */']],
+
+  /* v0.2.3 · 周期编号(顶栏 周期#N + 弹窗周期输入显示日期 + @周期#N 命令通道) —— 改回缺陷必须变红 */
+  ["m_period_index", "test18.mjs", "周期编号少 1(当前期号与发放链期数对不上, 顶栏显示错一期)",
+   ["    return Math.floor(daysBetween(e, startStr) / L) + 1;", "    return Math.floor(daysBetween(e, startStr) / L);"]],
+  ["m_period_by_index", "test18.mjs", "编号反推周期起点错后一期(输入 #2 显示成 #3 的日期)",
+   ["    start = addDaysYMD(e, (n - 1) * (state.settings.lengthDays || 15));",
+    "    start = addDaysYMD(e, n * (state.settings.lengthDays || 15));"]],
+  ["m_period_by_index_month", "test18.mjs", "按月模式反推丢了月起始日(月起日 15 的周期从 1 号起算)",
+   ["    start = mkYMD(m.y, m.m, state.settings.monthStart || 1);",
+    "    start = mkYMD(m.y, m.m, 1);"]],
+  ["m_period_header", "test18.mjs", "顶栏「周期」列不显示期号(只有起止日期)",
+   ['    [pIdx>=1 ? ("周期#"+pIdx) : "周期", p.label],', '    ["周期", p.label],']],
+  ["m_period_hint", "test18.mjs", "弹窗输入周期后提示区不显示对应日期",
+   ['    setDateHint("周期#"+pi.n+" 对应日期: "+pi.start+" ~ "+pi.end+"（共 "+pi.days+" 天 · "+tag+"）"+extra, false);',
+    '    setDateHint(DATE_HINT, false);']],
+  ["m_period_input_re", "test18.mjs", "弹窗周期输入只认裸数字(周期#23 / 第23期 被当成非法)",
+   ["const PERIOD_INPUT_RE = /^(?:周期#?|第|#|p)?(\\d+)(?:期)?$/i;", "const PERIOD_INPUT_RE = /^(\\d+)$/;"]],
+  ["m_period_cmd", "test18.mjs", "dateCondOf 不认 @周期#N(list/search 查不了指定周期)",
+   ['  const pn = periodRefNo(s);\n  if(pn != null){\n    const pi = periodByIndex(pn);\n    if(pi) return { kind:"range", range:{ start:pi.start, end:pi.end, label:"周期#"+pi.n+" "+pi.label } };\n  }\n',
+    '  const pn = null;\n']],
+  ["m_period_report", "test18.mjs", "parseChartArgs 不认 @周期#N(report/chart 回落到非法日期参数)",
+   ['      if(periodRefNo(v) != null){ out.ref = v; continue; }', '      if(false){ out.ref = v; continue; }']],
 ];
 
 const tmp = os.tmpdir();

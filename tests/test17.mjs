@@ -97,18 +97,96 @@ function seed(opts){
   S3.restoreFromText(JSON.stringify({ app:"budget_term", version:2, settings:{theme:"neon"}, seq:0, records:[] }));
   eq("TH38 导入非法配色回落 default", S3.state.settings.theme, "default");
 
-  /* 换主题后「记一笔」类别候选仍然完整: 统一提交点会重建 datalist,
-     候选必须同时有 value/label/text, 且重建后重新绑定 list */
-  const catlist = S.__doc.getElementById("catlist");
-  const oldFirst = catlist.children[0];
-  eq("TH51 换主题前类别候选来自真相来源", catlist.children.map(o=>o.value), S.knownCategories());
+  /* 换主题后「记一笔」类别候选仍然完整: 自绘浮层在刷新点按 knownCategories() 现算,
+     不依赖原生 datalist 的候选缓存; 换主题(commit→refreshAll)后候选、文字、选中都要正常。 */
+  const addCat = S.__doc.getElementById("add_cat");
+  const pop = S.__doc.getElementById("catPop");
+  S.openCatPop(addCat);
+  eq("TH51 打开类别候选菜单", pop.hidden, false);
+  eq("TH52 候选来自真相来源", S.catPopItems, S.knownCategories());
+  ok("TH53 候选条目文字=类别名(不只写 value), 且带 data-cat",
+     pop.children.length === S.knownCategories().length &&
+     pop.children.every((b,i)=> b.dataset.cat === S.knownCategories()[i] && b.textContent === S.knownCategories()[i]),
+     pop.children.map(b=>b.dataset.cat+"|"+b.textContent).join(","));
   S.runCommand("set theme cmd");
-  eq("TH52 换主题后类别候选数量不丢", catlist.children.length, S.knownCategories().length);
-  eq("TH53 换主题后候选值与真相来源一致", catlist.children.map(o=>o.value), S.knownCategories());
-  ok("TH54 候选 option 同时写 label/text(只写 value 部分内核不弹候选)",
-     catlist.children.every(o=>o.label===o.value && o.textContent===o.value),
-     catlist.children.map(o=>o.value+"/"+o.label+"/"+o.textContent).join(","));
-  ok("TH55 换主题会重建 datalist 而不是沿用旧 option", !catlist.children.includes(oldFirst), "");
+  eq("TH54 换主题后候选仍与真相来源一致", S.catPopItems, S.knownCategories());
+  ok("TH55 换主题重建后条目文字/属性仍一致",
+     pop.hidden === false && pop.children.length === S.knownCategories().length &&
+     pop.children.every((b,i)=> b.dataset.cat === S.knownCategories()[i] && b.textContent === S.knownCategories()[i]),
+     pop.children.map(b=>b.dataset.cat+"|"+b.textContent).join(","));
+
+  /* 输入即筛选: 输入「餐」只剩含「餐」的类别; 清空恢复全部 */
+  addCat.value = "餐";
+  S.openCatPop(addCat);
+  ok("TH56 输入关键词实时筛选候选", S.catPopItems.length > 0 && S.catPopItems.every(c=>c.indexOf("餐") >= 0) &&
+     S.catPopItems.includes("餐饮"), S.catPopItems.join(","));
+  ok("TH57 筛选后候选条目与筛选结果一一对应",
+     pop.children.length === S.catPopItems.length &&
+     pop.children.every((b,i)=> b.textContent === S.catPopItems[i]),
+     pop.children.map(b=>b.textContent).join(","));
+
+  /* 新类别进候选: 记一笔带新类别后(刷新点重画), 已展开的菜单里立刻出现 */
+  addCat.value = "";
+  S.openCatPop(addCat);
+  S.runCommand("add 20 宠物 猫粮");
+  ok("TH58 新记的自定义类别立刻进入候选菜单", S.catPopItems.includes("宠物"), S.catPopItems.join(","));
+
+  /* 键盘: ↓ 高亮首个、Enter 选中并收起(不能变成提交表单) */
+  const ev = (key)=>{ const e = {key, prevented:false, stopped:false,
+    preventDefault(){ e.prevented = true; }, stopImmediatePropagation(){ e.stopped = true; }, stopPropagation(){} }; return e; };
+  const kd = ev("ArrowDown");
+  S.onCatPopKey(kd, addCat);
+  eq("TH59 ↓ 高亮第一个候选", S.catPopIdx, 0);
+  const ke = ev("Enter");
+  S.onCatPopKey(ke, addCat);
+  eq("TH60 Enter 选中高亮候选并回填输入框", addCat.value, S.knownCategories()[0]);
+  ok("TH61 Enter 选中后浮层收起且事件被截住(不触发提交)", pop.hidden === true && ke.prevented && ke.stopped, "");
+
+  /* 键盘: Esc 收起候选菜单(不改输入框值) */
+  S.openCatPop(addCat);
+  eq("TH62 再次打开候选菜单", pop.hidden, false);
+  const esc = ev("Escape");
+  S.onCatPopKey(esc, addCat);
+  ok("TH63 Esc 收起浮层且不改输入框", pop.hidden === true && esc.stopped && addCat.value === S.knownCategories()[0], addCat.value);
+
+  /* 鼠标点候选: 回填输入框 + 触发 input(供弹窗内预览) + 收起 */
+  addCat.value = "";
+  S.openCatPop(addCat);
+  const target = pop.children.find(b => b.dataset.cat === "交通");
+  ok("TH64 候选里有「交通」可点", !!target, pop.children.map(b=>b.dataset.cat).join(","));
+  if(target) target.dispatch("click", {});
+  ok("TH65 点候选回填输入框并收起", !!target && addCat.value === "交通" && pop.hidden === true, addCat.value);
+
+  /* 用户输入类别的富文本字符按纯文本显示(不拼 HTML) */
+  S.runCommand("add 10 <b>标签</b> 测试");
+  addCat.value = "";
+  S.openCatPop(addCat);
+  const tagItem = pop.children.find(b => b.dataset.cat === "<b>标签</b>");
+  ok("TH66 类别名按 textContent 渲染(<b> 原样显示)", !!tagItem && tagItem.textContent === "<b>标签</b>", pop.children.map(b=>b.dataset.cat).join(","));
+  /* 没有匹配时的空态提示 */
+  addCat.value = "不存在的类别xyz";
+  S.openCatPop(addCat);
+  ok("TH67 无匹配时给空态提示不报错", pop.children.length === 1 && /没有匹配的类别/.test(pop.children[0].textContent), pop.children.map(c=>c.textContent).join("|"));
+  addCat.value = "";
+  S.openCatPop(addCat);
+  ok("TH68 输入框已有自定义类别时聚焦不丢它", S.catPopItems.includes("宠物") && S.catPopItems.includes("<b>标签</b>"), S.catPopItems.join(","));
+  /* 滚动: 浮层自身滚轮/滚动条滑动不能把自己关掉; 弹窗/页面滚动才收起(否则菜单一滑就消失, 无法选到下面的类别) */
+  const scrollHandlers = (S.__window._listeners && S.__window._listeners.scroll) || [];
+  ok("TH69 已注册滚动收起处理器", scrollHandlers.length > 0, "");
+  scrollHandlers.forEach(fn=>fn({target: pop}));
+  ok("TH70 浮层自身滚动不关闭(滚轮/拖动滚动条可滑动)", pop.hidden === false, "");
+  scrollHandlers.forEach(fn=>fn({target: S.__doc.getElementById("addModal")}));
+  ok("TH71 弹窗/页面滚动时收起浮层", pop.hidden === true && S.catPopInput === null, "");
+  /* 滚动条/滚轮可用性: 浮层容器不能拦 mousedown(否则拖不动滚动条); 候选项要拦(不抢输入框焦点) */
+  S.openCatPop(addCat);
+  const mdPop = {defaultPrevented:false, preventDefault(){ this.defaultPrevented = true; }};
+  pop.dispatch("mousedown", mdPop);
+  ok("TH72 浮层容器不拦 mousedown(滚动条可拖动)", mdPop.defaultPrevented === false, "");
+  const opt0 = pop.children[0];
+  const mdOpt = {defaultPrevented:false, preventDefault(){ this.defaultPrevented = true; }};
+  if(opt0) opt0.dispatch("mousedown", mdOpt);
+  ok("TH73 候选条目压下鼠标不抢输入框焦点", !!opt0 && mdOpt.defaultPrevented === true, "");
+  S.closeCatPop();
 }
 
 /* =========================== C. 主题: 补全 / help / config / 设置页 =========================== */
@@ -323,7 +401,41 @@ function seed(opts){
   ok("DOC1 README 命令表含 set theme", /`set theme/.test(readme), "");
   ok("DOC2 README 命令表含 trend 图型", /trend/.test(readme), "");
   ok("DOC3 README 有 v0.2.0 更新记录", /### v0\.2\.0/.test(readme), "");
-  ok("DOC4 README 当前版本同步", /当前版本：\*\*v0\.2\.2\*\*/.test(readme), "");
+  ok("DOC4 README 当前版本同步", /当前版本：\*\*v0\.2\.3\*\*/.test(readme), "");
+}
+
+/* =========================== I. 类别菜单: 真实事件接线 ===========================
+   放在文件最后新建的 app: 共享 DOM 桩上, 本 app 的监听器最后注册、最后执行;
+   聚焦/输入/点外部/Esc/点候选 都走 addEventListener 绑定的真实处理器(不只测裸函数)。 */
+{
+  const W = loadApp(); W.boot();
+  const d = W.__doc;
+  const inp = d.getElementById("add_cat");
+  const pop = d.getElementById("catPop");
+  inp.dispatch("focus", {target: inp});
+  ok("EV1 聚焦事件展开类别菜单", pop.hidden === false && W.catPopInput === inp, "");
+  inp.value = "餐";
+  inp.dispatch("input", {target: inp});
+  ok("EV2 输入事件实时筛选候选", W.catPopItems.length > 0 && W.catPopItems.every(c=>c.indexOf("餐")>=0),
+     W.catPopItems.join(","));
+  /* 点击浮层外收起: 文档级捕获 click 处理器(共享 doc 上的处理器都会跑, 本 app 的闭包也跑) */
+  const docClicks = (d._documentListeners && d._documentListeners.click) || [];
+  ok("EV3 已注册文档级点击收起", docClicks.length > 0, "");
+  docClicks.forEach(fn=>fn({target: d.getElementById("addModal")}));
+  ok("EV4 点浮层外收起菜单", pop.hidden === true && W.catPopInput === null, "");
+  /* Esc 收起(键盘处理器靠捕获阶段先于回车提交; 共享桩上直接调本 app 的处理器, 不受其它 app 监听器顺序影响) */
+  inp.value = "";
+  W.openCatPop(inp);
+  ok("EV5 再次打开候选菜单", pop.hidden === false, "");
+  W.onCatPopKey({key:"Escape", preventDefault(){}, stopImmediatePropagation(){}, stopPropagation(){}}, inp);
+  ok("EV6 Esc 收起菜单", pop.hidden === true && W.catPopInput === null, "");
+  /* 点候选条目回填输入框 */
+  inp.value = "";
+  W.openCatPop(inp);
+  const opt = pop.children.find(b => b.dataset && b.dataset.cat === "交通");
+  ok("EV7 展开后有「交通」条目", !!opt, pop.children.map(b=>b.dataset && b.dataset.cat).join(","));
+  if(opt) opt.dispatch("click", {});
+  ok("EV8 点候选条目回填输入框并收起", inp.value === "交通" && pop.hidden === true, inp.value);
 }
 
 console.log("PASS " + pass + " / FAIL " + fails.length);
